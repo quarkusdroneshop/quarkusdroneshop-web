@@ -13,7 +13,6 @@ import io.quarkusdroneshop.domain.OrderLineItem;
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.eclipse.microprofile.reactive.messaging.Emitter;
 import org.eclipse.microprofile.reactive.messaging.Message;
-import io.smallrye.reactive.messaging.kafka.KafkaRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -89,8 +88,14 @@ public class OrderService {
         // Kafka への送信結果 (ACK/NACK) を待ち、失敗・タイムアウトを呼び出し元に伝える
         CompletableFuture<Void> sent = new CompletableFuture<>();
         Message<String> msg = Message.of(toJson(webOrderCommand),
-            () -> { sent.complete(null); return CompletableFuture.completedFuture(null); },
-            failure -> { sent.completeExceptionally(failure); return CompletableFuture.completedFuture(null); });
+            () -> {
+                sent.complete(null);
+                return CompletableFuture.completedFuture(null);
+            },
+            failure -> {
+                sent.completeExceptionally(failure);
+                return CompletableFuture.completedFuture(null);
+            });
         ordersOutEmitter.send(msg);
 
         // RewardEvent（合計数量が5以上なら発行）

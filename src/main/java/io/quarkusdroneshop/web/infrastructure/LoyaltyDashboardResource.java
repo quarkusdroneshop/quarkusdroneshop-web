@@ -54,7 +54,10 @@ public class LoyaltyDashboardResource {
         Multi.createBy().merging().streams(data, heartbeat)
                 .subscribe().with(
                         evt -> runOnContext(vertxContext, () -> sink.send(evt)),
-                        err -> { logger.warn("SSE stream terminated by upstream error", err); runOnContext(vertxContext, () -> closeQuietly(sink)); },
+                        err -> {
+                            logger.warn("SSE stream terminated by upstream error", err);
+                            runOnContext(vertxContext, () -> closeQuietly(sink));
+                        },
                         () -> runOnContext(vertxContext, () -> closeQuietly(sink)));
     }
 
