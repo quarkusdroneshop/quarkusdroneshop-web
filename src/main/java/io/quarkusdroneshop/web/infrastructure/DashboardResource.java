@@ -77,34 +77,8 @@ public class DashboardResource {
         Multi<OutboundSseEvent> heartbeat = Multi.createFrom().ticks().every(HEARTBEAT_INTERVAL)
                 .onItem().transform(tick -> sse.newEventBuilder().name("ping").data(String.class, "ping").build());
 
-        // The data and heartbeat streams emit from different threads (the reactive-messaging
-        // channel vs. the interval timer), but the underlying Vert.x HTTP response is only
-        // safe to write from its own event-loop context, so route every send back onto it.
-        io.vertx.core.Context vertxContext = io.vertx.core.Vertx.currentContext();
-        Multi.createBy().merging().streams(data, heartbeat)
-                .subscribe().with(
-                        evt -> runOnContext(vertxContext, () -> sink.send(evt)),
-                        err -> {
-                            logger.warn("SSE stream terminated by upstream error", err);
-                            runOnContext(vertxContext, () -> closeQuietly(sink));
-                        },
-                        () -> runOnContext(vertxContext, () -> closeQuietly(sink)));
-    }
-
-    /** Jakarta REST 4: SseEventSink.close() declares IOException. */
-    private static void closeQuietly(jakarta.ws.rs.sse.SseEventSink sink) {
-        try {
-            sink.close();
-        } catch (java.io.IOException e) {
-            // already closed / client gone: nothing to do
-        }
-    }
-
-    private static void runOnContext(io.vertx.core.Context context, Runnable action) {
-        if (context != null) {
-            context.runOnContext(v -> action.run());
-        } else {
-            action.run();
-        }
+        // The data and heartbeat streams emit from different threads; SseSubscriptions routes every
+        // send back onto the request's Vert.x context and cancels the subscription on disconnect.
+        SseSubscriptions.pipe(Multi.createBy().merging().streams(data, heartbeat), sink);
     }
 }
