@@ -14,6 +14,7 @@ public class KafkaTestResource  implements QuarkusTestResourceLifecycleManager {
         env.putAll(TestingConnector.switchIncomingChannelsToTesting("web-updates"));
         env.putAll(TestingConnector.switchIncomingChannelsToTesting("loyalty-updates"));
         env.putAll(TestingConnector.switchIncomingChannelsToTesting("rewards"));
+        env.putAll(TestingConnector.switchIncomingChannelsToTesting("rewards-ledger"));
         env.putAll(TestingConnector.switchIncomingChannelsToTesting("customer-360"));
         env.putAll(TestingConnector.switchIncomingChannelsToTesting("customer-360-history"));
         env.putAll(TestingConnector.switchOutgoingChannelsToTesting("orders-up"));
