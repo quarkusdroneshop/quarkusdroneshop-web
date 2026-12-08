@@ -54,8 +54,17 @@ public class LoyaltyDashboardResource {
         Multi.createBy().merging().streams(data, heartbeat)
                 .subscribe().with(
                         evt -> runOnContext(vertxContext, () -> sink.send(evt)),
-                        err -> { logger.warn("SSE stream terminated by upstream error", err); runOnContext(vertxContext, sink::close); },
-                        () -> runOnContext(vertxContext, sink::close));
+                        err -> { logger.warn("SSE stream terminated by upstream error", err); runOnContext(vertxContext, () -> closeQuietly(sink)); },
+                        () -> runOnContext(vertxContext, () -> closeQuietly(sink)));
+    }
+
+    /** Jakarta REST 4: SseEventSink.close() declares IOException. */
+    private static void closeQuietly(jakarta.ws.rs.sse.SseEventSink sink) {
+        try {
+            sink.close();
+        } catch (java.io.IOException e) {
+            // already closed / client gone: nothing to do
+        }
     }
 
     private static void runOnContext(io.vertx.core.Context context, Runnable action) {
