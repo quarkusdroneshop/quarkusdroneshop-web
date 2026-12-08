@@ -1,7 +1,8 @@
 package io.quarkusdroneshop.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkusdroneshop.domain.OrderStatus;
@@ -10,15 +11,15 @@ import io.quarkusdroneshop.web.domain.DashboardUpdate;
 import io.quarkusdroneshop.web.domain.RewardEvent;
 import io.quarkusdroneshop.web.infrastructure.testsupport.KafkaTestResource;
 import io.restassured.response.Response;
-import io.smallrye.reactive.messaging.memory.InMemoryConnector;
-import io.smallrye.reactive.messaging.memory.InMemorySink;
-import io.smallrye.reactive.messaging.memory.InMemorySource;
+import io.smallrye.reactive.messaging.memory.TestOutgoing;
+import io.smallrye.reactive.messaging.memory.TestIncoming;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
 import org.awaitility.Awaitility;
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import jakarta.enterprise.inject.Any;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.MediaType;
 import java.math.BigDecimal;
@@ -38,15 +39,15 @@ class OrderFlowE2ETest {
     private static final Logger LOGGER = LoggerFactory.getLogger(OrderFlowE2ETest.class);
 
     @Inject
-    @Any
-    InMemoryConnector connector;
+    @Connector("smallrye-testing")
+    TestingConnector connector;
 
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper mapper = new JsonMapper();
 
     @Test
     void testFullOrderFlow_standardCustomer() throws Exception {
-        InMemorySink<String> ordersSink = connector.sink("orders-up");
-        int before = ordersSink.received().size();
+        TestOutgoing<String> ordersSink = connector.sink("orders-up");
+        int before = ordersSink.sent().size();
 
         // Step 1: POST /order
         String payload = "{"
@@ -71,26 +72,26 @@ class OrderFlowE2ETest {
         String body = response.body().asString();
         JsonNode bodyJson = mapper.readTree(body);
         assertNotNull(bodyJson.get("order"));
-        assertEquals("e2e-order-001", bodyJson.get("order").get("orderId").asText());
+        assertEquals("e2e-order-001", bodyJson.get("order").get("orderId").asString());
         assertNull(bodyJson.get("reward"));
 
         // Step 3: Verify Kafka message sent
         Awaitility.await().atMost(5, TimeUnit.SECONDS)
-            .until(() -> ordersSink.received().size() > before);
+            .until(() -> ordersSink.sent().size() > before);
 
-        String kafkaMsg = ordersSink.received().get(before).getPayload();
+        String kafkaMsg = ordersSink.sent().get(before).getPayload();
         LOGGER.info("Kafka message: {}", kafkaMsg);
         JsonNode kafkaJson = mapper.readTree(kafkaMsg);
-        assertEquals("e2e-order-001", kafkaJson.get("id").asText());
-        assertEquals("WEB", kafkaJson.get("orderSource").asText());
-        assertEquals("ATLANTA", kafkaJson.get("location").asText());
-        assertEquals("alice", kafkaJson.get("loyaltyMemberId").asText());
+        assertEquals("e2e-order-001", kafkaJson.get("id").asString());
+        assertEquals("WEB", kafkaJson.get("orderSource").asString());
+        assertEquals("ATLANTA", kafkaJson.get("location").asString());
+        assertEquals("alice", kafkaJson.get("loyaltyMemberId").asString());
     }
 
     @Test
     void testFullOrderFlow_fiveOrMoreItems_triggerReward() throws Exception {
-        InMemorySink<String> ordersSink = connector.sink("orders-up");
-        int before = ordersSink.received().size();
+        TestOutgoing<String> ordersSink = connector.sink("orders-up");
+        int before = ordersSink.sent().size();
 
         // 5 items to trigger reward
         String payload = "{"
@@ -124,8 +125,8 @@ class OrderFlowE2ETest {
 
         // Verify Kafka message
         Awaitility.await().atMost(5, TimeUnit.SECONDS)
-            .until(() -> ordersSink.received().size() > before);
-        String kafkaMsg = ordersSink.received().get(before).getPayload();
+            .until(() -> ordersSink.sent().size() > before);
+        String kafkaMsg = ordersSink.sent().get(before).getPayload();
         LOGGER.info("Kafka message for reward order: {}", kafkaMsg);
         assertNotNull(kafkaMsg);
     }
@@ -138,8 +139,8 @@ class OrderFlowE2ETest {
         DashboardUpdate update = new DashboardUpdate(orderId, itemId, "Carol", "QDC_A101", OrderStatus.READY, "barista-bot");
 
         @SuppressWarnings("unchecked")
-        InMemorySource<DashboardUpdate> webUpdates = (InMemorySource<DashboardUpdate>)(InMemorySource<?>)connector.source("web-updates");
-        webUpdates.send(update);
+        TestIncoming<DashboardUpdate> webUpdates = (TestIncoming<DashboardUpdate>)(TestIncoming<?>)connector.source("web-updates");
+        webUpdates.deliver(update);
 
         LOGGER.info("Dashboard update published for order: {}", orderId);
         // SSE stream would deliver this to the browser; endpoint existence verified by DashboardResourceTest
@@ -151,8 +152,8 @@ class OrderFlowE2ETest {
         RewardEvent reward = new RewardEvent("alice", "e2e-order-001", BigDecimal.valueOf(20.25));
 
         @SuppressWarnings("unchecked")
-        InMemorySource<RewardEvent> rewardSource = (InMemorySource<RewardEvent>)(InMemorySource<?>)connector.source("rewards");
-        rewardSource.send(reward);
+        TestIncoming<RewardEvent> rewardSource = (TestIncoming<RewardEvent>)(TestIncoming<?>)connector.source("rewards");
+        rewardSource.deliver(reward);
 
         LOGGER.info("RewardEvent propagated for: {}", reward.customerName);
     }
@@ -162,16 +163,16 @@ class OrderFlowE2ETest {
         LoyaltyUpdate loyaltyUpdate = new LoyaltyUpdate("carol@example.com", "1000pts");
 
         @SuppressWarnings("unchecked")
-        InMemorySource<LoyaltyUpdate> loyaltySource = (InMemorySource<LoyaltyUpdate>)(InMemorySource<?>)connector.source("loyalty-updates");
-        loyaltySource.send(loyaltyUpdate);
+        TestIncoming<LoyaltyUpdate> loyaltySource = (TestIncoming<LoyaltyUpdate>)(TestIncoming<?>)connector.source("loyalty-updates");
+        loyaltySource.deliver(loyaltyUpdate);
 
         LOGGER.info("LoyaltyUpdate propagated for: {}", loyaltyUpdate.getEmail());
     }
 
     @Test
     void testFullOrderFlow_proCustomer() throws Exception {
-        InMemorySink<String> ordersSink = connector.sink("orders-up");
-        int before = ordersSink.received().size();
+        TestOutgoing<String> ordersSink = connector.sink("orders-up");
+        int before = ordersSink.sent().size();
 
         String payload = "{"
             + "\"id\":\"e2e-order-003\","
@@ -191,11 +192,11 @@ class OrderFlowE2ETest {
         assertEquals(202, response.statusCode());
 
         Awaitility.await().atMost(5, TimeUnit.SECONDS)
-            .until(() -> ordersSink.received().size() > before);
+            .until(() -> ordersSink.sent().size() > before);
 
-        String kafkaMsg = ordersSink.received().get(before).getPayload();
+        String kafkaMsg = ordersSink.sent().get(before).getPayload();
         JsonNode kafkaJson = mapper.readTree(kafkaMsg);
-        assertEquals("e2e-order-003", kafkaJson.get("id").asText());
+        assertEquals("e2e-order-003", kafkaJson.get("id").asString());
         assertEquals(1, kafkaJson.get("qdca10proLineItems").size());
         LOGGER.info("Pro order flow completed: {}", kafkaMsg);
     }

@@ -4,8 +4,10 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkusdroneshop.domain.valueobjects.LoyaltyUpdate;
 import io.quarkusdroneshop.web.infrastructure.testsupport.KafkaTestResource;
-import io.smallrye.reactive.messaging.memory.InMemoryConnector;
-import io.smallrye.reactive.messaging.memory.InMemorySource;
+import io.smallrye.reactive.messaging.memory.TestIncoming;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
+
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.WebTarget;
@@ -14,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import jakarta.enterprise.inject.Any;
 import jakarta.inject.Inject;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -28,8 +29,8 @@ class LoyaltyDashboardTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(LoyaltyDashboardTest.class);
 
     @Inject
-    @Any
-    InMemoryConnector connector;
+    @Connector("smallrye-testing")
+    TestingConnector connector;
 
     @Test
     void testLoyaltyStreamEndpointExists() throws Exception {
@@ -54,8 +55,8 @@ class LoyaltyDashboardTest {
     void testLoyaltyUpdateIsPublished() {
         LoyaltyUpdate update = new LoyaltyUpdate("user@example.com", "500pts");
 
-        InMemorySource<LoyaltyUpdate> source = (InMemorySource<LoyaltyUpdate>)(InMemorySource<?>)connector.source("loyalty-updates");
-        source.send(update);
+        TestIncoming<LoyaltyUpdate> source = (TestIncoming<LoyaltyUpdate>)(TestIncoming<?>)connector.source("loyalty-updates");
+        source.deliver(update);
 
         LOGGER.info("LoyaltyUpdate sent for: {}", update.getEmail());
     }

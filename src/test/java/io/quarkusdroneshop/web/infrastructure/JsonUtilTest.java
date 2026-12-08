@@ -1,5 +1,6 @@
 package io.quarkusdroneshop.web.infrastructure;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +27,7 @@ class JsonUtilTest {
         @JsonProperty
         public int value;
 
+        @JsonCreator
         SimpleBean(String name, int value) {
             this.name = name;
             this.value = value;

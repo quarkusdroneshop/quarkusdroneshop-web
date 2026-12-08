@@ -6,8 +6,10 @@ import io.quarkusdroneshop.domain.OrderStatus;
 import io.quarkusdroneshop.web.domain.DashboardUpdate;
 import io.quarkusdroneshop.web.domain.RewardEvent;
 import io.quarkusdroneshop.web.infrastructure.testsupport.KafkaTestResource;
-import io.smallrye.reactive.messaging.memory.InMemoryConnector;
-import io.smallrye.reactive.messaging.memory.InMemorySource;
+import io.smallrye.reactive.messaging.memory.TestIncoming;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
+
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.WebTarget;
@@ -16,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import jakarta.enterprise.inject.Any;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
 import java.util.concurrent.CountDownLatch;
@@ -32,8 +33,8 @@ class DashboardResourceTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DashboardResourceTest.class);
 
     @Inject
-    @Any
-    InMemoryConnector connector;
+    @Connector("smallrye-testing")
+    TestingConnector connector;
 
     @Test
     void testDashboardStreamEndpointExists() throws Exception {
@@ -84,8 +85,8 @@ class DashboardResourceTest {
             null
         );
 
-        InMemorySource<DashboardUpdate> source = (InMemorySource<DashboardUpdate>)(InMemorySource<?>)connector.source("web-updates");
-        source.send(update);
+        TestIncoming<DashboardUpdate> source = (TestIncoming<DashboardUpdate>)(TestIncoming<?>)connector.source("web-updates");
+        source.deliver(update);
 
         LOGGER.info("DashboardUpdate sent: {}", update.orderId);
     }
@@ -95,8 +96,8 @@ class DashboardResourceTest {
     void testRewardEventIsPublished() {
         RewardEvent reward = new RewardEvent("Bob", "order-99", BigDecimal.valueOf(30.0));
 
-        InMemorySource<RewardEvent> source = (InMemorySource<RewardEvent>)(InMemorySource<?>)connector.source("rewards");
-        source.send(reward);
+        TestIncoming<RewardEvent> source = (TestIncoming<RewardEvent>)(TestIncoming<?>)connector.source("rewards");
+        source.deliver(reward);
 
         LOGGER.info("RewardEvent sent for customer: {}", reward.customerName);
     }

@@ -1,5 +1,6 @@
 package io.quarkusdroneshop.web.domain.commands;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import io.quarkusdroneshop.domain.CommandType;
 import io.quarkusdroneshop.domain.OrderLineItem;
@@ -41,9 +42,13 @@ public class PlaceOrderCommand {
         return Optional.ofNullable(rewardsId);
     }
 
+    @JsonProperty("qdca10Items")
+
     public Optional<List<OrderLineItem>> getqdca10Items() {
         return Optional.ofNullable(qdca10Items);
     }
+
+    @JsonProperty("qdca10proItems")
 
     public Optional<List<OrderLineItem>> getqdca10proItems() {
         return Optional.ofNullable(qdca10proItems);
@@ -111,9 +116,13 @@ public class PlaceOrderCommand {
         return total;
     }
 
+    @JsonProperty("qdca10Items")
+
     public void setqdca10Items(List<OrderLineItem> qdca10Items) {
         this.qdca10Items = qdca10Items;
     }
+
+    @JsonProperty("qdca10proItems")
 
     public void setqdca10proItems(List<OrderLineItem> qdca10proItems) {
         this.qdca10proItems = qdca10proItems;
