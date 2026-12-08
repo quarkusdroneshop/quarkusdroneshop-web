@@ -1,6 +1,7 @@
 package io.quarkusdroneshop.web.domain;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.quarkusdroneshop.domain.OrderStatus;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +33,7 @@ class DashboardUpdateTest {
             "{\"orderId\":\"%s\",\"itemId\":\"%s\",\"name\":\"Bob\",\"item\":\"QDC_A102\",\"status\":\"FULFILLED\",\"madeBy\":\"human\"}",
             orderId, itemId
         );
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = new JsonMapper();
         DashboardUpdate du = mapper.readValue(json, DashboardUpdate.class);
 
         assertEquals(orderId, du.orderId);
@@ -50,7 +51,7 @@ class DashboardUpdateTest {
         // クラッシュループする不具合があったため、型を String に修正した経緯を回帰させる)。
         String json = "{\"orderId\":\"aggregator-test-0001\",\"itemId\":\"item-1\",\"name\":\"Bob\","
             + "\"item\":\"QDC_A102\",\"status\":\"FULFILLED\",\"madeBy\":\"human\"}";
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = new JsonMapper();
         DashboardUpdate du = mapper.readValue(json, DashboardUpdate.class);
 
         assertEquals("aggregator-test-0001", du.orderId);

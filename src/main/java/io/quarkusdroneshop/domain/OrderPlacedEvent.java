@@ -1,5 +1,6 @@
 package io.quarkusdroneshop.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
 import java.util.ArrayList;
@@ -25,9 +26,13 @@ public class OrderPlacedEvent {
     public OrderPlacedEvent() {
     }
 
+    @JsonProperty("qdca10")
+
     public List<LineItem> getqdca10() {
         return qdca10 == null ? new ArrayList<>() : qdca10;
     }
+
+    @JsonProperty("qdca10pro")
 
     public List<LineItem> getqdca10pro() {
         return qdca10pro == null ? new ArrayList<>() : qdca10pro;
@@ -110,9 +115,13 @@ public class OrderPlacedEvent {
         this.rewardsId = rewardsId;
     }
 
+    @JsonProperty("qdca10")
+
     public void setqdca10(List<LineItem> qdca10) {
         this.qdca10 = qdca10;
     }
+
+    @JsonProperty("qdca10pro")
 
     public void setqdca10pro(List<LineItem> qdca10pro) {
         this.qdca10pro = qdca10pro;

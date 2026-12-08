@@ -1,7 +1,8 @@
 package io.quarkusdroneshop.web.infrastructure;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkusdroneshop.domain.Item;
@@ -12,12 +13,12 @@ import io.quarkusdroneshop.domain.valueobjects.Qdca10Result;
 import io.quarkusdroneshop.domain.valueobjects.Qdca10proResult;
 import io.quarkusdroneshop.web.domain.commands.PlaceOrderCommand;
 import io.quarkusdroneshop.web.infrastructure.testsupport.KafkaTestResource;
-import io.smallrye.reactive.messaging.memory.InMemoryConnector;
-import io.smallrye.reactive.messaging.memory.InMemorySink;
+import io.smallrye.reactive.messaging.memory.TestOutgoing;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import jakarta.enterprise.inject.Any;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -32,19 +33,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderServiceTest {
 
     @Inject
-    @Any
-    InMemoryConnector connector;
+    @Connector("smallrye-testing")
+    TestingConnector connector;
 
     @Inject
     OrderService orderService;
 
-    private InMemorySink<String> sink;
+    private TestOutgoing<String> sink;
     private int baseSize;
 
     @BeforeEach
     void setUp() {
         sink = connector.sink("orders-up");
-        baseSize = sink.received().size();
+        baseSize = sink.sent().size();
     }
 
     @Test
@@ -60,7 +61,7 @@ class OrderServiceTest {
         assertInstanceOf(Qdca10Result.class, result);
         assertNotNull(result.getOrderUp());
         assertNull(result.getRewardEvent());
-        assertEquals(baseSize + 1, sink.received().size());
+        assertEquals(baseSize + 1, sink.sent().size());
     }
 
     @Test
@@ -82,7 +83,7 @@ class OrderServiceTest {
         assertNotNull(result.getRewardEvent());
         assertNotNull(result.getOrderUp().getRewardPoints());
         assertEquals(BigDecimal.valueOf(500).multiply(BigDecimal.valueOf(0.15)), result.getRewardEvent().getPoints());
-        assertEquals(baseSize + 1, sink.received().size());
+        assertEquals(baseSize + 1, sink.sent().size());
     }
 
     @Test
@@ -98,7 +99,7 @@ class OrderServiceTest {
         assertInstanceOf(Qdca10proResult.class, result);
         assertNotNull(result.getOrderUp());
         assertEquals("proUser", result.getOrderUp().getCustomerName());
-        assertEquals(baseSize + 1, sink.received().size());
+        assertEquals(baseSize + 1, sink.sent().size());
     }
 
     @Test
@@ -113,7 +114,7 @@ class OrderServiceTest {
         OrderResult result = orderService.placeOrder(cmd).get();
 
         assertInstanceOf(Qdca10proResult.class, result);
-        assertEquals(baseSize + 1, sink.received().size());
+        assertEquals(baseSize + 1, sink.sent().size());
     }
 
     @Test
@@ -140,7 +141,7 @@ class OrderServiceTest {
         OrderResult result = orderService.placeOrder(cmd).get();
 
         assertEquals("guest", result.getOrderUp().getCustomerName());
-        assertEquals(baseSize + 1, sink.received().size());
+        assertEquals(baseSize + 1, sink.sent().size());
     }
 
     @Test
@@ -153,13 +154,13 @@ class OrderServiceTest {
 
         orderService.placeOrder(cmd);
 
-        String payload = sink.received().get(baseSize).getPayload();
-        ObjectMapper mapper = new ObjectMapper();
+        String payload = sink.sent().get(baseSize).getPayload();
+        ObjectMapper mapper = new JsonMapper();
         JsonNode json = mapper.readTree(payload);
 
-        assertEquals("82124c69-a108-4ccc-9ac4-64566e389178", json.get("id").asText());
-        assertEquals("WEB", json.get("orderSource").asText());
-        assertEquals("ATLANTA", json.get("location").asText());
+        assertEquals("82124c69-a108-4ccc-9ac4-64566e389178", json.get("id").asString());
+        assertEquals("WEB", json.get("orderSource").asString());
+        assertEquals("ATLANTA", json.get("location").asString());
         assertTrue(json.get("loyaltyMemberId").isNull());
     }
 }

@@ -1,5 +1,6 @@
 package io.quarkusdroneshop.web.domain.commands;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkusdroneshop.domain.OrderLineItem;
 
 import java.util.ArrayList;
@@ -114,9 +115,13 @@ public class WebOrderCommand {
         return loyaltyMemberId;
     }
 
+    @JsonProperty("qdca10LineItems")
+
     public List<OrderLineItem> getqdca10LineItems() {
         return qdca10LineItems;
     }
+
+    @JsonProperty("qdca10proLineItems")
 
     public List<OrderLineItem> getqdca10proLineItems() {
         return qdca10proLineItems;
