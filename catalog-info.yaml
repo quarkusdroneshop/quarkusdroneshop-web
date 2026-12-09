@@ -76,6 +76,9 @@ kind: API
 metadata:
   name: kafka-asite-orders-in
   description: "Kafka トピック: orders-in（注文受付）"
+  tags:
+    - kafka
+    - kafka-topic
   annotations:
     backstage.io/kubernetes-cluster: a-cluster
     openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-asite%3A9094.orders-in/schema"
@@ -123,6 +126,9 @@ kind: API
 metadata:
   name: kafka-asite-web-updates
   description: "Kafka トピック: web-updates（注文ステータス更新）"
+  tags:
+    - kafka
+    - kafka-topic
   annotations:
     backstage.io/kubernetes-cluster: a-cluster
     openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-asite%3A9094.web-updates/schema"
@@ -168,6 +174,9 @@ kind: API
 metadata:
   name: kafka-asite-loyalty-updates
   description: "Kafka トピック: loyalty-updates（ロイヤリティ更新）"
+  tags:
+    - kafka
+    - kafka-topic
   annotations:
     backstage.io/kubernetes-cluster: a-cluster
     openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-asite%3A9094.loyalty-updates/schema"
