@@ -47,6 +47,8 @@ kind: API
 metadata:
   name: quarkusdroneshop-web-api
   description: オーダ情報 REST API
+  tags:
+    - rest
   annotations:
     openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/service/apiServices/quarkusdroneshop-web?showDeletedTables=false"
   links:
