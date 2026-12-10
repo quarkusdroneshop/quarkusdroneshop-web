@@ -1,0 +1,226 @@
+---
+openapi: 3.1.0
+paths:
+  /:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            text/html:
+              schema:
+                type: string
+      summary: Get Index
+      tags:
+      - Rest Resource
+  /dashboard/customer360/stream:
+    get:
+      responses:
+        "204":
+          description: No Content
+      summary: Stream Customer 360
+      tags:
+      - Dashboard Resource
+  /dashboard/loyaltystream:
+    get:
+      responses:
+        "204":
+          description: No Content
+      summary: Dashboard Stream
+      tags:
+      - Loyalty Dashboard Resource
+  /dashboard/rewards/stream:
+    get:
+      responses:
+        "204":
+          description: No Content
+      summary: Stream Rewards
+      tags:
+      - Dashboard Resource
+  /dashboard/stream:
+    get:
+      responses:
+        "204":
+          description: No Content
+      summary: Dashboard Stream
+      tags:
+      - Dashboard Resource
+  /history:
+    get:
+      parameters:
+      - name: name
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer360"
+      summary: History
+      tags:
+      - Rest Resource
+  /order:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceOrderCommand"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json: {}
+        "400":
+          description: Bad Request
+      summary: Order In
+      tags:
+      - Rest Resource
+  /rewards:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            text/html:
+              schema:
+                type: string
+      summary: Get Rewards Page
+      tags:
+      - Rest Resource
+  /rewards/summary:
+    get:
+      parameters:
+      - name: name
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RewardSummary"
+      summary: Rewards Summary
+      tags:
+      - Rest Resource
+components:
+  schemas:
+    CommandType:
+      type: string
+      enum:
+      - PLACE_ORDER
+    Customer360:
+      type: object
+      properties:
+        customerName:
+          type: string
+        loyaltyMemberId:
+          type: string
+        lastLocation:
+          type: string
+        lastOrderId:
+          type: string
+        lastOrderAt:
+          type: integer
+          format: int64
+        totalOrders:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+    Entry:
+      type: object
+      properties:
+        orderId:
+          type: string
+        amount:
+          type: number
+        receivedAt:
+          type: integer
+          format: int64
+    Item:
+      type: string
+      enum:
+      - QDC_A101
+      - QDC_A102
+      - QDC_A103
+      - QDC_A104_AC
+      - QDC_A104_AT
+      - QDC_A105_Pro01
+      - QDC_A105_Pro02
+      - QDC_A105_Pro03
+      - QDC_A105_Pro04
+    OrderLineItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+        item:
+          $ref: "#/components/schemas/Item"
+        price:
+          type: number
+        name:
+          type: string
+    OrderSource:
+      type: string
+      enum:
+      - COUNTER
+      - WEB
+      - DELIVERY
+      - REMAKE
+    PlaceOrderCommand:
+      type: object
+      properties:
+        commandType:
+          $ref: "#/components/schemas/CommandType"
+        qdca10Items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineItem"
+        qdca10proItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineItem"
+        id:
+          type: string
+        storeId:
+          type: string
+        orderSource:
+          $ref: "#/components/schemas/OrderSource"
+        rewardsId:
+          type: string
+        total:
+          type: number
+    RewardSummary:
+      type: object
+      properties:
+        customerName:
+          type: string
+        totalPoints:
+          type: number
+        orderCount:
+          type: integer
+          format: int32
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
+        minItems:
+          type: integer
+          format: int32
+        rate:
+          type: number
+        cachedOnly:
+          type: boolean
+info:
+  title: quarkusdroneshop-web API
+  version: 5.2.0
