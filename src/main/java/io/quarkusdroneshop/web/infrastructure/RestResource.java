@@ -44,9 +44,9 @@ public class RestResource {
     @ConfigProperty(name = "storeId")
     String storeId;
 
-    /** リワードサービスが追加されるまでは false (画面・API ともに非表示)。 */
-    @ConfigProperty(name = "droneshop.rewards.enabled", defaultValue = "false")
-    boolean rewardsEnabled;
+    /** リワードサービスが動いている間だけ true (画面・API ともに、動いていないときは非表示)。 */
+    @Inject
+    RewardAvailability rewardAvailability;
 
     @ConfigProperty(name = "rewardUrl")
     String rewardUrl;
@@ -77,7 +77,7 @@ public class RestResource {
                 .data("loyaltyStreamUrl", loyaltyStreamUrl)
                 .data("rewardUrl", rewardUrl)
                 .data("storeId", storeId)
-                .data("rewardsEnabled", rewardsEnabled)
+                .data("rewardsEnabled", rewardAvailability.isEnabled())
                 .data("reward", reward)
                 .render();
     }
@@ -131,7 +131,7 @@ public class RestResource {
     @Path("/rewards")
     @Produces(MediaType.TEXT_HTML)
     public String getRewardsPage() {
-        if (!rewardsEnabled) {
+        if (!rewardAvailability.isEnabled()) {
             throw new jakarta.ws.rs.NotFoundException();
         }
         return rewardsTemplate
@@ -139,7 +139,7 @@ public class RestResource {
                 .data("loyaltyStreamUrl", loyaltyStreamUrl)
                 .data("rewardUrl", rewardUrl)
                 .data("storeId", storeId)
-                .data("rewardsEnabled", rewardsEnabled)
+                .data("rewardsEnabled", rewardAvailability.isEnabled())
                 .data("minItems", RewardRules.MIN_ITEMS)
                 .data("ratePercent", RewardRules.RATE.movePointRight(2).intValue())
                 .render();
@@ -149,7 +149,7 @@ public class RestResource {
     @Path("/rewards/summary")
     @Produces(MediaType.APPLICATION_JSON)
     public RewardSummary rewardsSummary(@QueryParam("name") String customerName) {
-        if (!rewardsEnabled) {
+        if (!rewardAvailability.isEnabled()) {
             throw new jakarta.ws.rs.NotFoundException();
         }
         return rewardLedgerStore.summary(customerName);
