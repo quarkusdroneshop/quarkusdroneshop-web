@@ -221,6 +221,10 @@ components:
           type: number
         cachedOnly:
           type: boolean
+  securitySchemes:
+    SecurityScheme:
+      type: openIdConnect
+      description: Authentication
 info:
   title: quarkusdroneshop-web API
   version: 5.2.0
