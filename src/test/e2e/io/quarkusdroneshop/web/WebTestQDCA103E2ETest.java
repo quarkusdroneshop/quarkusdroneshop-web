@@ -14,15 +14,15 @@ public class WebTestQDCA103E2ETest {
       Page page = context.newPage();
       String appUrl = System.getProperty("app.url", "http://localhost:8080");
       page.navigate(appUrl + "/");
-      page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Place an Order")).click();
+      page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("ドローンを選ぶ")).first().click();
       // QDC-A103 is the 3rd Add button (nth 2)
-      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add")).nth(2).click();
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("カートに追加")).nth(2).click();
       // Wait for modal to be visible before interacting
       page.locator("#myModal").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
       page.locator("#item_form #name").fill("nmushino@redhat.com");
       // Click the Add submit button inside item_form to add item to order
       page.locator("#item_form button[type='submit']").click();
-      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Place Order")).click();
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("注文する")).click();
       page.close();
     }
   }

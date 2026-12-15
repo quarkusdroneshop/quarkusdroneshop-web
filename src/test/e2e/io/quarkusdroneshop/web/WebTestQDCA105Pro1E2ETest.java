@@ -14,15 +14,17 @@ public class WebTestQDCA105Pro1E2ETest {
       Page page = context.newPage();
       String appUrl = System.getProperty("app.url", "http://localhost:8080");
       page.navigate(appUrl + "/");
-      page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Place an Order")).click();
-      // QDC-A105-Pro01 is the 6th Add button (nth 5)
-      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add")).nth(5).click();
+      page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("ドローンを選ぶ")).first().click();
+      // QD-A10 Pro シリーズのタブに切り替える (Pro の商品は、そのタブの中にあり、最初は、表示されていない)
+      page.locator("a[data-target='#series-pro']").click();
+      // Pro シリーズの 1 番目の「カートに追加」ボタン
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("カートに追加")).nth(0).click();
       // Wait for modal to be visible before interacting
       page.locator("#myModal").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
       page.locator("#item_form #name").fill("nmushino@redhat.com");
       // Click the Add submit button inside item_form to add item to order
       page.locator("#item_form button[type='submit']").click();
-      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Place Order")).click();
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("注文する")).click();
       page.close();
     }
   }
