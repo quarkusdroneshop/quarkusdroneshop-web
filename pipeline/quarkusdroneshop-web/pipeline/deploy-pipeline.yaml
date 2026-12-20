@@ -209,7 +209,7 @@ spec:
         name: playwright-e2e
       params:
         - name: APP_NAME
-          value: "web"
+          value: "web-candidate"
         - name: NAMESPACE
           value: "quarkusdroneshop-demo"
       workspaces:
@@ -225,7 +225,7 @@ spec:
         name: wapiti-scan
       params:
         - name: APP_NAME
-          value: "web"
+          value: "web-candidate"
         - name: NAMESPACE
           value: "quarkusdroneshop-demo"
       workspaces:
@@ -320,53 +320,70 @@ spec:
             #!/bin/bash
             set -e
 
-            oc delete all -l app=web -n quarkusdroneshop-demo || true
-            oc delete bc/web -n quarkusdroneshop-demo || true
-            oc new-build --binary --name=web --image=registry.access.redhat.com/ubi10/openjdk-25:1.24 -n quarkusdroneshop-demo || true
-            oc patch bc/web -n quarkusdroneshop-demo --type=json -p '[{"op":"replace","path":"/spec/strategy/sourceStrategy/from","value":{"kind":"DockerImage","name":"registry.access.redhat.com/ubi10/openjdk-25:1.24"}}]'
-            oc start-build web --from-dir=target/quarkus-app/ --follow -n quarkusdroneshop-demo
-            oc new-app web --name=web --allow-missing-images -n quarkusdroneshop-demo
+            NS=quarkusdroneshop-demo
+            REPO=image-registry.openshift-image-registry.svc:5000/$NS/web
 
-            # ── トポロジー用のラベル (Deployment と Pod のテンプレートの両方。Pod に無いと、トポロジーが Pod を見つけられない) ──
-            oc label deployment/web -n quarkusdroneshop-demo \
-              app.kubernetes.io/instance=quarkusdroneshop-web app.kubernetes.io/part-of=quarkusdroneshop \
-              app.kubernetes.io/name=web --overwrite
-            oc patch deployment/web -n quarkusdroneshop-demo --type=merge -p \
-              '{"spec":{"template":{"metadata":{"labels":{"app.kubernetes.io/instance":"quarkusdroneshop-web","app.kubernetes.io/part-of":"quarkusdroneshop","app.kubernetes.io/name":"web"}}}}}'
-            oc set env deployment/web JAVA_OPTS_APPEND="-Dquarkus.profile=prod" -n quarkusdroneshop-demo
-            oc expose svc/web -n quarkusdroneshop-demo || true
-            oc patch route web -n quarkusdroneshop-demo --type=merge -p '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}' || true
-            # HTTP は HTTPS へ転送する (DAST: HTTPS リダイレクトなし)。ルーターが付ける Cookie (Secure なし) を止める。DAST の Cookie 指摘への対応
-            oc annotate route web -n quarkusdroneshop-demo haproxy.router.openshift.io/disable_cookies=true --overwrite || true
+            # ── 1. イメージを作る。本番扱いの web (ArgoCD が管理) と、その ImageStream は、消さない ──
+            oc delete bc/web -n $NS || true
+            oc new-build --binary --name=web --image=registry.access.redhat.com/ubi10/openjdk-25:1.24 -n $NS || true
+            oc patch bc/web -n $NS --type=json -p '[{"op":"replace","path":"/spec/strategy/sourceStrategy/from","value":{"kind":"DockerImage","name":"registry.access.redhat.com/ubi10/openjdk-25:1.24"}}]'
+            oc start-build web --from-dir=target/quarkus-app/ --follow -n $NS
+            DIGEST=$(oc get istag web:latest -n $NS -o jsonpath='{.image.metadata.name}')
+            echo "ビルドしたイメージ: $REPO@$DIGEST"
 
-            CONFIG_CORS_ORIGINS=$(oc get route web -o jsonpath='{.spec.host}' -n quarkusdroneshop-demo)
-            CONFIG_LOYALTY_STREAM_URL=$(oc get route web -o jsonpath='{.spec.host}' -n quarkusdroneshop-demo)/dashboard/loyaltystream
-            CONFIG_STREAM_URL=$(oc get route web -o jsonpath='{.spec.host}' -n quarkusdroneshop-demo)/dashboard/stream
-            CONFIG_REWARD_STREAM_URL=$(oc get route web -o jsonpath='{.spec.host}' -n quarkusdroneshop-demo)/dashboard/rewards/stream
-            oc patch configmap droneshop-config -n quarkusdroneshop-demo -p "{\"data\":{\"CORS_ORIGINS\":\"http://$CONFIG_CORS_ORIGINS\"}}"
-            oc patch configmap droneshop-config -n quarkusdroneshop-demo -p "{\"data\":{\"LOYALTY_STREAM_URL\":\"http://$CONFIG_LOYALTY_STREAM_URL\"}}"
-            oc patch configmap droneshop-config -n quarkusdroneshop-demo -p "{\"data\":{\"STREAM_URL\":\"http://$CONFIG_STREAM_URL\"}}"
-            oc patch configmap droneshop-config -n quarkusdroneshop-demo -p "{\"data\":{\"REWARD_STREAM_URL\":\"http://$CONFIG_REWARD_STREAM_URL\"}}"
+            # ── 2. テスト専用の web-candidate を起動する (DAST・E2E の対象。本番扱いの web には、触れない) ──
+            oc delete -k deploy/candidate -n $NS --ignore-not-found=true || true
+            oc apply -k deploy/candidate -n $NS
+            oc set image deployment/web-candidate web-candidate=$REPO@$DIGEST -n $NS
+            HOST=$(oc get route web-candidate -n $NS -o jsonpath='{.spec.host}')
+            # 画面が使うストリーム URL と CORS は、candidate 自身の Route を指す (共有の ConfigMap は、変えない)
+            oc set env deployment/web-candidate -n $NS \
+              STREAM_URL=http://$HOST/dashboard/stream \
+              LOYALTY_STREAM_URL=http://$HOST/dashboard/loyaltystream \
+              REWARD_STREAM_URL=http://$HOST/dashboard/rewards/stream \
+              CORS_ORIGINS=http://$HOST
+            oc rollout status deployment/web-candidate -n $NS --timeout=300s
 
-            KAFKA_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.KAFKA_BOOTSTRAP_URLS}')
-            oc set env deployment/web KAFKA_BOOTSTRAP_URLS=$KAFKA_URL -n quarkusdroneshop-demo
+            # ── 3. 本番扱いの web が、すでにあるときだけ、共有の ConfigMap を、その Route に合わせる ──
+            #     (本番扱いの web は、再起動したときに、この値を読む。Route 自体は、ArgoCD が作る)
+            RHOST=$(oc get route web -n $NS -o jsonpath='{.spec.host}' 2>/dev/null || true)
+            if [ -n "$RHOST" ]; then
+              oc patch configmap droneshop-config -n $NS -p "{\"data\":{\"CORS_ORIGINS\":\"http://$RHOST\",\"STREAM_URL\":\"http://$RHOST/dashboard/stream\",\"LOYALTY_STREAM_URL\":\"http://$RHOST/dashboard/loyaltystream\",\"REWARD_STREAM_URL\":\"http://$RHOST/dashboard/rewards/stream\"}}"
+            fi
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+    # 品質ゲートを通ったときだけ、自動で Sync する。通らないときは、OutOfSync のまま止め、人が ArgoCD で Sync する
+    - name: argocd-release
+      runAfter:
+        - pipeline-summary
+      taskRef:
+        kind: Task
+        name: argocd-release
+      params:
+        - name: APP_NAME
+          value: web
+        - name: NAMESPACE
+          value: quarkusdroneshop-demo
+        - name: APPLICATION
+          value: quarkusdroneshop-web
+        - name: REPORT_URL
+          value: $(tasks.pipeline-summary.results.report-url)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
 
-            STREAM_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.STREAM_URL}')
-            oc set env deployment/web STREAM_URL=$STREAM_URL -n quarkusdroneshop-demo
-            LOYALTY_STREAM_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.LOYALTY_STREAM_URL}')
-            oc set env deployment/web LOYALTY_STREAM_URL=$LOYALTY_STREAM_URL -n quarkusdroneshop-demo
-            CORS_ORIGINS=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.CORS_ORIGINS}')
-            oc set env deployment/web CORS_ORIGINS=$CORS_ORIGINS -n quarkusdroneshop-demo
-            STORE_ID=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.STORE_ID}')
-            oc set env deployment/web STORE_ID=$STORE_ID -n quarkusdroneshop-demo
-            REWARD_STREAM_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.REWARD_STREAM_URL}')
-            oc set env deployment/web REWARD_STREAM_URL=$REWARD_STREAM_URL -n quarkusdroneshop-demo
-            BSITE_APICURIO_REGISTRY_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.BSITE_APICURIO_REGISTRY_URL}')
-            oc set env deployment/web BSITE_APICURIO_REGISTRY_URL=$BSITE_APICURIO_REGISTRY_URL -n quarkusdroneshop-demo
-
-            # ── liveness/readiness プローブ設定 ────────────────────
-            oc set probe deployment/web --liveness --get-url=http://:8080/q/health/live --initial-delay-seconds=15 --period-seconds=15 -n quarkusdroneshop-demo
-            oc set probe deployment/web --readiness --get-url=http://:8080/q/health/ready --initial-delay-seconds=10 --period-seconds=10 -n quarkusdroneshop-demo
+  finally:
+    # テスト専用の web-candidate は、成功・失敗に関わらず、最後に必ず消す
+    - name: cleanup-candidate
+      taskRef:
+        kind: Task
+        name: push-app-task
+      params:
+        - name: SCRIPT
+          value: |
+            #!/bin/bash
+            oc delete -k deploy/candidate -n quarkusdroneshop-demo --ignore-not-found=true || true
       workspaces:
         - name: source
           workspace: shared-workspace

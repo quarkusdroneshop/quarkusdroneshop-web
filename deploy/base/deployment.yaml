@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: quarkusdroneshop-web
+    app.kubernetes.io/part-of: quarkusdroneshop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        app.kubernetes.io/name: web
+        app.kubernetes.io/instance: quarkusdroneshop-web
+        app.kubernetes.io/part-of: quarkusdroneshop
+    spec:
+      containers:
+        - name: web
+          # イメージは、Pipeline が ArgoCD の Application (kustomize.images) で、digest に差し替える
+          image: image-registry.openshift-image-registry.svc:5000/quarkusdroneshop-demo/webatest
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            - name: JAVA_OPTS_APPEND
+              value: "-Dquarkus.profile=prod"
+            # 以下は、ConfigMap droneshop-config から読む (ConfigMap は、Pipeline が更新する。ArgoCD の管理外)
+            - name: KAFKA_BOOTSTRAP_URLS
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: KAFKA_BOOTSTRAP_URLS, optional: true } }
+            - name: STREAM_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: STREAM_URL, optional: true } }
+            - name: LOYALTY_STREAM_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: LOYALTY_STREAM_URL, optional: true } }
+            - name: REWARD_STREAM_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: REWARD_STREAM_URL, optional: true } }
+            - name: CORS_ORIGINS
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: CORS_ORIGINS, optional: true } }
+            - name: STORE_ID
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: STORE_ID, optional: true } }
+            - name: BSITE_APICURIO_REGISTRY_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: BSITE_APICURIO_REGISTRY_URL, optional: true } }
+          livenessProbe:
+            httpGet: { path: /q/health/live, port: 8080 }
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /q/health/ready, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10

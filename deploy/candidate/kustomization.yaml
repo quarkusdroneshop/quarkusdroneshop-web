@@ -1,0 +1,30 @@
+# テスト専用の web-candidate。Pipeline が起動し、DAST・E2E を実行して、終わったら消す (ArgoCD の管理外)
+# 本番扱いの web と、ラベル・名前を完全に分ける (Service が、web の Pod を選ばないようにする)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+nameSuffix: -candidate
+labels:
+  - pairs:
+      app: web-candidate
+    includeSelectors: true
+    includeTemplates: true
+patches:
+  - target: { kind: Deployment, name: web }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/name
+        value: web-candidate
+      - op: replace
+        path: /metadata/labels/app.kubernetes.io~1instance
+        value: quarkusdroneshop-web-candidate
+      - op: replace
+        path: /spec/template/metadata/labels/app.kubernetes.io~1instance
+        value: quarkusdroneshop-web-candidate
+  # nameSuffix は、Route の to.name (Service 名) までは、書き換えない
+  - target: { kind: Route, name: web }
+    patch: |-
+      - op: replace
+        path: /spec/to/name
+        value: web-candidate
