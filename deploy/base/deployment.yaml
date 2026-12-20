@@ -23,7 +23,7 @@ spec:
       containers:
         - name: web
           # イメージは、Pipeline が ArgoCD の Application (kustomize.images) で、digest に差し替える
-          image: image-registry.openshift-image-registry.svc:5000/quarkusdroneshop-demo/webatest
+          image: image-registry.openshift-image-registry.svc:5000/quarkusdroneshop-demo/web:latest
           ports:
             - containerPort: 8080
               protocol: TCP
