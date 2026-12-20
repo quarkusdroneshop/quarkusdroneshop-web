@@ -342,7 +342,7 @@ spec:
               LOYALTY_STREAM_URL=http://$HOST/dashboard/loyaltystream \
               REWARD_STREAM_URL=http://$HOST/dashboard/rewards/stream \
               CORS_ORIGINS=http://$HOST
-            oc rollout status deployment/web-candidate -n $NS --timeout=300s
+            oc rollout status deployment/web-candidate -n $NS --timeout=600s
 
             # ── 3. 本番扱いの web が、すでにあるときだけ、共有の ConfigMap を、その Route に合わせる ──
             #     (本番扱いの web は、再起動したときに、この値を読む。Route 自体は、ArgoCD が作る)
