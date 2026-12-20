@@ -39,6 +39,9 @@ spec:
               valueFrom: { configMapKeyRef: { name: droneshop-config, key: LOYALTY_STREAM_URL, optional: true } }
             - name: REWARD_STREAM_URL
               valueFrom: { configMapKeyRef: { name: droneshop-config, key: REWARD_STREAM_URL, optional: true } }
+            # reward の健康確認の URL。200 のときだけ、画面にリワードを出す (未設定なら出さない)
+            - name: REWARD_HEALTH_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: REWARD_HEALTH_URL, optional: true } }
             - name: CORS_ORIGINS
               valueFrom: { configMapKeyRef: { name: droneshop-config, key: CORS_ORIGINS, optional: true } }
             - name: STORE_ID
