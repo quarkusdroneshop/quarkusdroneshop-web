@@ -3,7 +3,7 @@
 Quarkus ベースの Web フロントエンドサービス。注文受付 REST API と、注文ステータスをリアルタイムに通知する Server-Sent Events (SSE) ダッシュボードを提供します。
 
 - **バージョン**: 5.2.0
-- **Quarkus**: 3.36.3
+- **Quarkus**: 4.0.1
 
 ## アーキテクチャ
 
@@ -15,6 +15,7 @@ quarkusdroneshop-web ──▶ orders-in ──▶ quarkusdroneshop-counter
                      ◀── web-updates
                      ◀── loyalty-updates
                      ◀── rewards (shop-bsite.rewards in prod)
+                     ◀── customer-360 (shop-bsite.dataproduct-customer-360 in prod)
                      ──▶ /dashboard/stream (SSE) ──▶ ブラウザ
 ```
 
@@ -33,7 +34,8 @@ quarkusdroneshop-web ──▶ orders-in ──▶ quarkusdroneshop-counter
 | orders-up (送信) | `orders-in` | `orders-in` | 送信 |
 | web-updates | `web-updates` | `web-updates` | 受信 |
 | loyalty-updates | `loyalty-updates` | `loyalty-updates` | 受信 |
-| rewards | `rewards` | `shop-bsite.rewards` | 受信 |
+| rewards / rewards-ledger | `rewards` | `shop-bsite.rewards` | 受信 |
+| customer-360 / customer-360-history | `dataproduct-customer-360` | `shop-bsite.dataproduct-customer-360` | 受信 |
 
 ## ローカル開発
 
