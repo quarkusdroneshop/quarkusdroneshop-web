@@ -34,7 +34,8 @@
         return list;
     }
 
-    /* ---------- 完成イメージ (独自の図。選んだ部品ごとに描き足す) ---------- */
+    /* ---------- 完成イメージ (機体の絵に、選んだ部品を重ねる) ---------- */
+    var geometry = {};          // 機体の絵ごとの、ローターの位置
     function draw(tag, attributes) {
         var node = document.createElementNS(SVG, tag);
         Object.keys(attributes).forEach(function (k) { node.setAttribute(k, attributes[k]); });
@@ -49,74 +50,42 @@
         $('#model_name').text(name(base.partId));
         partIds().forEach(function (id) { if (part(id)) { $chips.append($('<li>').text(part(id).name)); } });
 
-        var size = { S: 0.8, M: 0.95, L: 1.1 }[base.attributes.size] || 1;
-        var body = base.series === 'A10PRO' ? '#dc2626' : '#f8fafc';
-        var motor = selected.MOTOR === 'MOTOR_HEAVY' ? 30 : selected.MOTOR === 'MOTOR_STD' ? 23 : 17;
-        var motorColor = selected.MOTOR ? '#0891b2' : '#475569';
-        var blade = (selected.PROP === 'PROP_LARGE' ? 98 : selected.PROP === 'PROP_MID' ? 78 : 62) * size;
-        var arm = selected.FRAME ? 20 : 13;
-        var armColor = selected.FRAME ? '#0f172a' : '#334155';
-        var cx = 320, cy = 190, dx = 190 * size, dy = 95 * size;
-        var rotors = [[cx - dx, cy - dy], [cx + dx, cy - dy], [cx - dx, cy + dy * 0.55], [cx + dx, cy + dy * 0.55]];
-
-        draw('ellipse', { cx: cx, cy: 355, rx: 190 * size, ry: 18, fill: '#000', opacity: 0.18 });
-        rotors.forEach(function (r) {
-            draw('line', { x1: cx, y1: cy, x2: r[0], y2: r[1], stroke: armColor, 'stroke-width': arm, 'stroke-linecap': 'round' });
-        });
-        rotors.forEach(function (r) {
-            draw('rect', { x: r[0] - motor / 2, y: r[1] - motor, width: motor, height: motor * 1.3, rx: 5, fill: motorColor });
-            draw('ellipse', { cx: r[0], cy: r[1] - motor - 4, rx: blade, ry: blade * 0.16,
-                fill: selected.PROP ? '#22d3ee' : '#1e293b', opacity: 0.55 });
-            draw('circle', { cx: r[0], cy: r[1] - motor - 4, r: 6, fill: '#0f172a' });
-        });
+        var g = geometry[base.partId] || { r: 36, rotors: [[67, 45], [253, 45], [67, 144], [253, 144]] };
+        var cx = 160, cy = 100;
         if (selected.PAD) {
-            draw('ellipse', { cx: cx, cy: 346, rx: selected.PAD === 'PAD_L' ? 230 : 170, ry: 30, fill: '#2563eb', opacity: 0.45 });
+            draw('ellipse', { cx: cx, cy: 176, rx: selected.PAD === 'PAD_L' ? 130 : 96, ry: 14, fill: '#2563eb', opacity: 0.3 });
         }
-        if (selected.GUARD) {
-            rotors.forEach(function (r) {
-                draw('ellipse', { cx: r[0], cy: r[1] - motor - 4, rx: blade + 10, ry: blade * 0.16 + 9,
-                    fill: 'none', stroke: '#0f172a', 'stroke-width': 4 });
-            });
-        }
-        // 脚
-        [-1, 1].forEach(function (s) {
-            draw('path', { d: 'M' + (cx + s * 45) + ' ' + (cy + 30) + ' L' + (cx + s * 78) + ' 330 m-26 0 l52 0',
-                stroke: '#334155', 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+        // カメラや上部の機器を選んだら、標準の装備がない機体の絵に差し替えて重ねる
+        var bare = selected.CAMERA || selected.SENSOR;
+        var image = draw('image', { x: 10, y: 20, width: 300, height: 170 });
+        image.setAttribute('href', '/images/base/' + encodeURIComponent(base.partId) + (bare ? '_body' : '') + '.svg');
+        g.rotors.forEach(function (r) {
+            if (selected.PROP) {
+                var radius = g.r * (selected.PROP === 'PROP_LARGE' ? 1.15 : selected.PROP === 'PROP_MID' ? 1 : 0.85);
+                draw('ellipse', { cx: r[0], cy: r[1], rx: radius, ry: radius * 0.28, fill: '#22d3ee', opacity: 0.25 });
+            }
+            if (selected.GUARD) {
+                draw('ellipse', { cx: r[0], cy: r[1] + 2, rx: g.r + 7, ry: g.r * 0.28 + 6, fill: 'none', stroke: '#1f2937', 'stroke-width': 4 });
+            }
+            if (selected.MOTOR) {
+                draw('rect', { x: r[0] - 9, y: r[1] + 9, width: 18, height: 4, rx: 2, fill: '#f97316' });
+            }
         });
         if (selected.BATTERY) {
-            var h = selected.BATTERY === 'BATTERY_6S' ? 34 : selected.BATTERY === 'BATTERY_4S' ? 26 : 18;
-            draw('rect', { x: cx - 48, y: cy + 30, width: 96, height: h, rx: 6, fill: '#f59e0b' });
+            var w = selected.BATTERY === 'BATTERY_6S' ? 54 : selected.BATTERY === 'BATTERY_4S' ? 44 : 34;
+            draw('rect', { x: cx - w / 2, y: cy + 21, width: w, height: 11, rx: 4, fill: '#111827' });
+            draw('rect', { x: cx - w / 2 + 4, y: cy + 24, width: w / 2, height: 3, rx: 1.5, fill: '#f97316' });
         }
-        draw('ellipse', { cx: cx, cy: cy, rx: 92 * size, ry: 48 * size, fill: body, stroke: '#0f172a', 'stroke-width': 4 });
-        draw('ellipse', { cx: cx, cy: cy - 14 * size, rx: 54 * size, ry: 22 * size, fill: '#1e293b', opacity: 0.85 });
-        if (selected.CANOPY) {
-            draw('path', { d: 'M' + (cx - 50 * size) + ' ' + (cy - 8) + ' Q' + cx + ' ' + (cy - 78 * size) + ' '
-                + (cx + 50 * size) + ' ' + (cy - 8) + ' Z', fill: '#475569', opacity: 0.9 });
-        }
-        if (selected.ESC) { draw('rect', { x: cx - 26, y: cy + 6, width: 52, height: 12, rx: 3, fill: '#16a34a' }); }
         if (selected.LED) {
-            for (var i = -3; i <= 3; i++) { draw('circle', { cx: cx + i * 20 * size, cy: cy + 26 * size, r: 4, fill: '#f472b6' }); }
+            for (var i = -3; i <= 3; i++) { draw('circle', { cx: cx + i * 11, cy: cy + 9, r: 2.2, fill: '#f472b6' }); }
         }
-        if (selected.BUZZER) { draw('circle', { cx: cx + 66 * size, cy: cy, r: 8, fill: '#f59e0b' }); }
-        if (selected.STORAGE) { draw('rect', { x: cx - 74 * size, y: cy - 6, width: 14, height: 12, fill: '#1d4ed8' }); }
-        if (selected.FC) {
-            draw('rect', { x: cx - 16, y: cy - 24, width: 32, height: 18, rx: 3,
-                fill: selected.FC === 'FC_PRO' ? '#a855f7' : '#22c55e' });
+        // 部品の絵をそのまま取り付ける
+        function attach(id, x, y, width) {
+            var node = draw('image', { x: x - width / 2, y: y - width * 0.375, width: width, height: width * 0.75 });
+            node.setAttribute('href', '/images/part/' + encodeURIComponent(id) + '.svg');
         }
-        if (selected.SENSOR === 'SENSOR_LIDAR') {
-            draw('rect', { x: cx - 24, y: cy - 74 * size, width: 48, height: 30, rx: 8, fill: '#0f172a' });
-            draw('rect', { x: cx - 24, y: cy - 74 * size + 11, width: 48, height: 7, fill: '#22d3ee' });
-        } else if (selected.SENSOR) {
-            draw('line', { x1: cx, y1: cy - 30, x2: cx, y2: cy - 82 * size, stroke: '#0f172a', 'stroke-width': 4 });
-            draw('ellipse', { cx: cx, cy: cy - 82 * size, rx: 20, ry: 9, fill: '#38bdf8', stroke: '#0f172a', 'stroke-width': 3 });
-        }
-        if (selected.CAMERA) {
-            var big = selected.CAMERA === 'CAMERA_4K';
-            var y = cy + (selected.BATTERY ? 84 : 66);
-            draw('rect', { x: cx - 6, y: cy + 40, width: 12, height: y - cy - 40, fill: '#334155' });
-            draw('rect', { x: cx - (big ? 34 : 24), y: y, width: big ? 68 : 48, height: big ? 46 : 34, rx: 10, fill: '#0f172a' });
-            draw('circle', { cx: cx, cy: y + (big ? 23 : 17), r: big ? 16 : 11, fill: '#38bdf8', stroke: '#e2e8f0', 'stroke-width': 3 });
-        }
+        if (selected.SENSOR) { attach(selected.SENSOR, cx, cy - 34, 46); }
+        if (selected.CAMERA) { attach(selected.CAMERA, cx, cy + 46, selected.CAMERA === 'CAMERA_4K' ? 66 : 54); }
     }
 
     /* ---------- 選択 ---------- */
@@ -339,6 +308,7 @@
         });
     });
 
+    $.getJSON('/images/base/geometry.json').done(function (g) { geometry = g; if (quote) { render(); } });
     load();
     setInterval(refresh, 10000);   // 納期の目安を更新する
 }());

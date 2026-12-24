@@ -246,3 +246,5 @@ h2{margin:0 0 10px;font-size:30px}
 .cfg-good .reason{color:var(--warn);font-size:12px}
 @media (max-width:991px){.cfg-shop{display:block}.cfg-filter{width:auto;position:static;max-height:none}#category_list button{display:inline-block;width:auto}.cfg-goods{grid-template-columns:1fr 1fr}}
 .cfg-light .btn-ds,.cfg-light .btn-ds:hover,.cfg-light .btn-ds:focus{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.cfg-light .cfg-stage svg,.cfg-hero{background:radial-gradient(ellipse at 50% 38%,#fff 0%,#eef1f5 62%,#e3e7ee 100%)}
+.cfg-light .cfg-hero{border-color:#eef1f5}
