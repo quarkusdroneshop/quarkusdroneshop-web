@@ -242,3 +242,7 @@ h2{margin:0 0 10px;font-size:30px}
 .cfg-color.selected{border-color:#111827}
 .cfg-swatch{width:44px;height:44px;border-radius:50%;border:1px solid #d1d5db;box-shadow:inset 0 6px 10px rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25)}
 .cfg-light h4{color:var(--text);font-weight:700}
+
+.cfg-stock { display: block; color: #2f7d4f; font-size: .8rem; }
+.cfg-stock.out { color: #b45309; font-weight: 600; }
+.cfg-waiting { padding: 8px 12px; border-radius: 8px; background: #fff7ed; color: #9a3412; }

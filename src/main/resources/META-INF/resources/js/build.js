@@ -16,6 +16,15 @@
     var sending = false;
     var sequence = 0;
 
+    // 在庫の表示。まだ届いていなければ出さない
+    function stockLabel(id) {
+        var n = quote && quote.stock ? quote.stock[id] : undefined;
+        if (n === undefined) { return null; }
+        return $('<small class="cfg-stock">').toggleClass('out', n < 1)
+            .text(n < 1 ? '在庫切れ(補充待ち)' : '在庫 ' + n);
+    }
+    function minutes(seconds) { return seconds < 60 ? seconds + ' 秒' : '約 ' + Math.round(seconds / 60) + ' 分'; }
+
     function quantity() { return parseInt($('#quantity').val(), 10); }
     function partIds() { return Object.keys(selected).map(function (c) { return selected[c]; }); }
     function part(id) { return catalog.parts.filter(function (p) { return p.partId === id; })[0]; }
@@ -132,7 +141,7 @@
                     .append(picture(p)).append($('<strong>').text(name(p.partId)))
                     .append($('<small>').text([size, p.attributes.payload && '積載 ' + p.attributes.payload + ' g']
                         .filter(Boolean).join(' · ')))
-                    .append($('<span class="cfg-hero-price">').text(money(p.price))).appendTo($grid);
+                    .append($('<span class="cfg-hero-price">').text(money(p.price))).append(stockLabel(p.partId)).appendTo($grid);
             });
         });
         if (!$main.children().length) { $main.append($('<p class="ds-muted">').text('部品カタログがまだ届いていません。')); }
@@ -200,7 +209,7 @@
                 'data-category': p.category, 'aria-pressed': on }).toggleClass('selected', on).prop('disabled', !!reason)
                 .append($('<span class="cfg-good-shot">').append(picture(p)))
                 .append($('<span class="cfg-good-name">').text(p.name))
-                .append($('<span class="cfg-good-price">').text(money(p.price)));
+                .append($('<span class="cfg-good-price">').text(money(p.price))).append(stockLabel(p.partId));
             if (reason) { $card.append($('<span class="reason">').text(reason)); }
             else { $card.append($('<span class="cfg-good-add">').text(on ? '✓' : '+')); }
             $options.append($card);
@@ -237,7 +246,13 @@
         if (!quote.expressAvailable) { $('input[value=NORMAL]').prop('checked', true); }
         var express = $('#express').prop('checked');
         $('#total').text(base ? money(express ? expressPrice : price) : '-');
-        $('#total_due').text(base ? due(express ? quote.expressDueAt : quote.normalDueAt) : '-');
+        $('#total_due').text(base ? due(express ? quote.expressDueAt : quote.normalDueAt)
+            + (quote.waitSeconds ? ' (補充待ち)' : '') : '-');
+        var $waiting = $('#waiting').empty().prop('hidden', !quote.waiting.length);
+        if (quote.waiting.length) {
+            $waiting.text(quote.waiting.join('、') + ' は在庫が足りないため、補充を待って製造します。納期の目安に補充の'
+                + minutes(quote.waitSeconds) + 'を含みます。特急は選べません。');
+        }
         var $errors = $('#errors').empty();
         quote.errors.forEach(function (e) { $errors.append($('<li>').text(e)); });
         $('#submit').prop('disabled', sending || quote.errors.length > 0);

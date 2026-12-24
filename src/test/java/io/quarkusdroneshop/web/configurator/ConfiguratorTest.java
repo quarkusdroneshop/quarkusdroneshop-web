@@ -29,6 +29,7 @@ public class ConfiguratorTest {
             Map<String, String> config = new HashMap<>();
             config.put("droneshop.configurator.enabled", "true");
             config.putAll(TestingConnector.switchIncomingChannelsToTesting("parts-catalog", "delivery-estimate",
+                    "parts-stock", "component-stock",
                     "web-updates", "loyalty-updates", "rewards", "rewards-ledger", "customer-360",
                     "customer-360-history"));
             config.putAll(TestingConnector.switchOutgoingChannelsToTesting("orders-up"));
@@ -95,6 +96,19 @@ public class ConfiguratorTest {
         assertTrue(sent.contains("\"deliveryOption\":\"EXPRESS\""), sent);
         assertTrue(sent.contains("\"item\":\"QDC_A105_Pro02\""), sent);
         assertTrue(sent.contains("\"partIds\":[\"LIDAR\"]"), sent);
+    }
+
+    @Test
+    void outOfStockPartsCanBeOrderedWithALaterDueDate() {
+        catalog.putStock("LIDAR", 0, 90);
+        catalog.putStock("QDC_A105_Pro02", 4, null);
+        quote("QDC_A105_Pro02", List.of("LIDAR")).then().statusCode(200)
+                .body("errors", empty())
+                .body("waiting", is(List.of("LIDAR")))
+                .body("waitSeconds", is(90))
+                .body("stock.QDC_A105_Pro02", is(4))
+                .body("expressAvailable", is(false));
+        order("QDC_A105_Pro02", List.of("LIDAR"), "NORMAL", catalog.version()).then().statusCode(202);
     }
 
     private static io.restassured.response.Response quote(String base, List<String> parts) {

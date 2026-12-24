@@ -87,7 +87,7 @@ docker-compose で pgAdmin4 が起動します:
 - 製品に付けられない部品は、理由を表示して選べなくします。注文の受け付けでも同じ検査をします。
 - 数量は3までです。注文は `orders-in` に送り、明細に `partIds` と `extraSeconds`、注文に `deliveryOption` と `catalogVersion` を付けます。
 - 機体の絵は `META-INF/resources/images/base`、部品の絵は `images/part` です。
-- 部品の在庫切れは、まだ表示しません。
+- 部品と機材の在庫数 (`dataproduct-parts-stock`、`dataproduct-component-stock-quantity`) を表示します。在庫切れでも注文でき、納期の目安に補充の時間を足します (`droneshop.configurator.machine-restock-seconds`、既定 180)。
 - API: `GET /configure/catalog`、`POST /configure/quote`、`POST /configure/order`
 
 ## パッケージング

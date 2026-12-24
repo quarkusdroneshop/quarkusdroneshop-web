@@ -24,6 +24,42 @@ public class Catalog {
     private final Map<String, Part> parts = new ConcurrentHashMap<>();
     private final Map<String, Estimate> estimates = new ConcurrentHashMap<>();
 
+    /** バックオフィス (inventory) の在庫数。部品は partId、機材は品目名で持つ。届いていないものは、持たない。 */
+    private final Map<String, Long> stock = new ConcurrentHashMap<>();
+    private final Map<String, Integer> restockSeconds = new ConcurrentHashMap<>();
+
+    @Incoming("parts-stock")
+    @Blocking
+    public void onPartStock(GenericRecord record) {
+        if (record != null) {
+            putStock(text(record, "partId"), ((Number) record.get("quantity")).longValue(),
+                    record.hasField("restockSeconds") ? (Integer) record.get("restockSeconds") : null);
+        }
+    }
+
+    @Incoming("component-stock")
+    @Blocking
+    public void onMachineStock(GenericRecord record) {
+        if (record != null) {
+            putStock(text(record, "item"), ((Number) record.get("quantity")).longValue(), null);
+        }
+    }
+
+    public void putStock(String id, long quantity, Integer seconds) {
+        stock.put(id, quantity);
+        if (seconds != null) {
+            restockSeconds.put(id, seconds);
+        }
+    }
+
+    public Map<String, Long> stock() {
+        return Map.copyOf(stock);
+    }
+
+    public Integer restockSeconds(String id) {
+        return restockSeconds.get(id);
+    }
+
     @Incoming("parts-catalog")
     @Blocking
     public void onPart(GenericRecord record) {
@@ -56,6 +92,8 @@ public class Catalog {
     public void clear() {
         parts.clear();
         estimates.clear();
+        stock.clear();
+        restockSeconds.clear();
     }
 
     /** 区分の順、名前の順。 */

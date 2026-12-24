@@ -2,6 +2,7 @@ package io.quarkusdroneshop.web.configurator;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -20,6 +21,10 @@ public class Configurator {
     @Inject
     Catalog catalog;
 
+    /** 機材の在庫がないときの、補充の目安。生産管理の production.machine-restock と合わせる。 */
+    @ConfigProperty(name = "droneshop.configurator.machine-restock-seconds", defaultValue = "180")
+    int machineRestockSeconds;
+
     /** base はベース製品の部品 ID (品目名)。partIds はオプション部品。 */
     public record Selection(String base, List<String> partIds, int quantity) {
     }
@@ -28,10 +33,14 @@ public class Configurator {
      * @param disabled 選べない部品と、その理由
      * @param errors   注文できない理由
      * @param price    1 台の費用 (特急料金を除く)
+     * @param stock    在庫数 (部品は partId、製品は partId)。届いていないものは含まない
+     * @param waiting  在庫が足りず、補充を待つもの
+     * @param waitSeconds 補充にかかる目安。待たなければ 0
      */
     public record Quote(Map<String, String> disabled, List<String> errors, BigDecimal price, BigDecimal expressFee,
                         int extraSeconds, Long normalDueAt, boolean expressAvailable, Long expressDueAt,
-                        String series, long catalogVersion) {
+                        String series, long catalogVersion, Map<String, Long> stock, List<String> waiting,
+                        int waitSeconds) {
     }
 
     public Quote quote(Selection selection, Instant now) {
@@ -96,12 +105,44 @@ public class Configurator {
         if (fresh && !estimate.acceptable()) {
             errors.add("在庫が足りません");
         }
+        Map<String, Long> current = catalog.stock();
+        Map<String, Long> stock = new LinkedHashMap<>();
+        catalog.parts().forEach(p -> {
+            Long count = current.get(stockKey(p));
+            if (count != null) {
+                stock.put(p.partId(), count);
+            }
+        });
+        // 在庫が足りないものがあっても注文はできる。納期に、いちばん長い補充の目安を足す
+        List<String> waiting = new ArrayList<>();
+        int wait = 0;
+        for (Part part : selected) {
+            Long count = current.get(part.partId());
+            if (count != null && count < selection.quantity()) {
+                waiting.add(part.name());
+                Integer seconds = catalog.restockSeconds(part.partId());
+                wait = Math.max(wait, seconds == null ? 120 : seconds);
+            }
+        }
+        if (base != null) {
+            Long count = current.get(stockKey(base));
+            if (count != null && count < selection.quantity()) {
+                waiting.add(base.partId().replace('_', '-'));
+                wait = Math.max(wait, machineRestockSeconds);
+            }
+        }
         // 見込みに、部品の取り付けの時間 (模擬) を足す
-        long added = (long) extra * selection.quantity() * 1000;
-        boolean express = fresh && estimate.acceptable() && estimate.expressAvailable();
+        long added = ((long) extra * selection.quantity() + wait) * 1000;
+        // 補充を待つ注文は、特急にできない
+        boolean express = wait == 0 && fresh && estimate.acceptable() && estimate.expressAvailable();
         return new Quote(disabled, errors, price, catalog.expressFee(), extra,
                 fresh && estimate.earliestDueAt() != null ? estimate.earliestDueAt() + added : null,
                 express, express ? estimate.expressDueAt() + added : null,
-                series, catalog.version());
+                series, catalog.version(), stock, waiting, wait);
+    }
+
+    /** 製品の在庫は品目名、部品の在庫は partId で持つ。 */
+    private static String stockKey(Part part) {
+        return "BASE".equals(part.category()) ? part.attributes().getOrDefault("item", part.partId()) : part.partId();
     }
 }
