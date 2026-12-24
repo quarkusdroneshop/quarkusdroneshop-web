@@ -26,6 +26,7 @@ quarkusdroneshop-web ──▶ orders-in ──▶ quarkusdroneshop-counter
 | `POST /order` | 注文受付 REST API |
 | `GET /dashboard/stream` | SSE ストリーム (注文ステータス更新) |
 | `GET /` | Web UI (注文フォーム + ダッシュボード) |
+| `GET /configure` | オプション部品の見積り画面 (有効にしたとき) |
 
 ## Kafka トピック
 
@@ -68,6 +69,8 @@ export KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 | `STREAM_URL` | SSE エンドポイント URL (`/dashboard/stream`) |
 | `CORS_ORIGINS` | CORS 許可オリジン |
 | `STORE_ID` | 店舗識別子 (例: `ATLANTA`) |
+| `DRONESHOP_CONFIGURATOR_ENABLED` | 見積り画面の有効化 (既定 `false`) |
+| `APICURIO_REGISTRY_URL` | 見積り画面が読むトピックのスキーマの取得先 |
 
 ## pgAdmin (開発環境)
 
@@ -78,10 +81,13 @@ docker-compose で pgAdmin4 が起動します:
 
 ## オプション部品の見積り画面 (`/configure`)
 
-`DRONESHOP_CONFIGURATOR_ENABLED=true` で有効になります (既定は無効)。ベースの製品を選び、オプション部品を付けると、完成イメージ、費用、通常と特急の納期の目安を表示して注文できます。
+`DRONESHOP_CONFIGURATOR_ENABLED=true` で有効になります (既定は無効)。「機材 → カラー → オプション → 見積りと注文」の順に選ぶと、完成イメージ、費用、通常と特急の納期の目安を表示して注文できます。
 
 - 部品カタログ (`dataproduct-parts-catalog`) と納期見込み (`dataproduct-delivery-estimate`) は、production-control が公開します。`APICURIO_REGISTRY_URL` が必要です。
 - 製品に付けられない部品は、理由を表示して選べなくします。注文の受け付けでも同じ検査をします。
+- 数量は3までです。注文は `orders-in` に送り、明細に `partIds` と `extraSeconds`、注文に `deliveryOption` と `catalogVersion` を付けます。
+- 機体の絵は `META-INF/resources/images/base`、部品の絵は `images/part` です。
+- 部品の在庫切れは、まだ表示しません。
 - API: `GET /configure/catalog`、`POST /configure/quote`、`POST /configure/order`
 
 ## パッケージング
