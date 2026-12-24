@@ -6,14 +6,14 @@
         <p class="text-center ds-muted">製品を選び、オプションを付けると、完成イメージ、費用、納期の目安がその場で変わります。取り付けは工場で模擬します。</p>
         <ol class="cfg-steps">
             <li class="active" data-step="1"><button type="button">1. 製品を選ぶ</button></li>
-            <li data-step="2"><button type="button">2. オプションを選ぶ</button></li>
-            <li data-step="3"><button type="button">3. 見積りと注文</button></li>
+            <li data-step="2"><button type="button">2. カラーを選ぶ</button></li>
+            <li data-step="3"><button type="button">3. オプションを選ぶ</button></li>
+            <li data-step="4"><button type="button">4. 見積りと注文</button></li>
         </ol>
-        <div class="cfg-showroom cfg-pane" data-pane="1">
-            <nav class="cfg-side" id="side"></nav>
-            <div class="cfg-main" id="showroom"><p class="ds-muted">部品カタログを読み込み中…</p></div>
+        <div class="cfg-pane" data-pane="1">
+            <div id="showroom"><p class="ds-muted">部品カタログを読み込み中…</p></div>
         </div>
-        <div class="cfg-shop cfg-pane" data-pane="2" hidden>
+        <div class="cfg-shop cfg-pane" data-pane="3" hidden>
             <aside class="cfg-filter">
                 <div id="filter_stage"></div>
                 <h4>絞り込み</h4>
@@ -23,6 +23,9 @@
             <div class="cfg-main">
                 <div class="cfg-head"><span class="ds-muted" id="count"></span>
                     <select class="form-control cfg-sort" id="sort" aria-label="並び順"><option value="">おすすめ順</option><option value="asc">価格の安い順</option><option value="desc">価格の高い順</option></select></div>
+                <div class="cfg-combos" id="combos"><span class="ds-muted">まとめて選ぶ</span>
+                    <button type="button" class="cfg-combo" data-categories="CAMERA,CONTROLLER,SPARE">空撮コンボ (カメラ + 送信機 + 予備バッテリー)</button>
+                    <button type="button" class="cfg-combo" data-categories="CASE,CHARGER,SPARE">携行コンボ (ケース + 充電器 + 予備バッテリー)</button></div>
                 <ul class="cfg-chips" id="shop_chips"></ul>
                 <div id="options" class="cfg-goods"></div>
             </div>
@@ -31,14 +34,19 @@
             <div class="col-md-7" id="stage_home">
                 <div class="ds-panel cfg-stage">
                     <div class="cfg-name" id="model_name">-</div>
-                    <svg id="preview" viewBox="10 20 300 170" role="img" aria-label="選んだ構成の完成イメージ"></svg>
+                    <svg id="preview" viewBox="0 0 600 440" role="img" aria-label="選んだ構成の完成イメージ"></svg>
                     <ul class="cfg-chips" id="chips"></ul>
                     <p class="small ds-muted text-center">イメージ図です。実際の形状とは異なります。</p>
                 </div>
             </div>
             <div class="col-md-5">
                 <div class="ds-panel">
-                    <div class="cfg-pane" data-pane="3" hidden>
+                    <div class="cfg-pane" data-pane="2" hidden>
+                        <h4>外装色</h4>
+                        <div id="colors" class="cfg-colors"></div>
+                        <p class="small ds-muted">外装の仕上げを変えます。工場で使う本体の色 (標準は白、プロは赤) は系列で決まります。</p>
+                    </div>
+                    <div class="cfg-pane" data-pane="4" hidden>
                         <table class="table ds-table"><tbody id="breakdown"></tbody></table>
                         <form id="build_form" action="">
                             <div class="form-group"><label for="quantity">数量</label>
