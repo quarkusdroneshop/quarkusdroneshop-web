@@ -76,6 +76,14 @@ docker-compose で pgAdmin4 が起動します:
 - ログイン: `quarkus.shop@redhat.com` / `redhat-20`
 - DB接続: Host=`crunchy`, Port=`5432`, DB=`postgres`, User=`postgres`, PW=`redhat-20`
 
+## オプション部品の見積り画面 (`/configure`)
+
+`DRONESHOP_CONFIGURATOR_ENABLED=true` で有効になります (既定は無効)。ベースの製品を選び、オプション部品を付けると、完成イメージ、費用、通常と特急の納期の目安を表示して注文できます。
+
+- 部品カタログ (`dataproduct-parts-catalog`) と納期見込み (`dataproduct-delivery-estimate`) は、production-control が公開します。`APICURIO_REGISTRY_URL` が必要です。
+- 製品に付けられない部品は、理由を表示して選べなくします。注文の受け付けでも同じ検査をします。
+- API: `GET /configure/catalog`、`POST /configure/quote`、`POST /configure/order`
+
 ## パッケージング
 
 ```shell

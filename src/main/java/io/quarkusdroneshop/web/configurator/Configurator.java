@@ -1,0 +1,107 @@
+package io.quarkusdroneshop.web.configurator;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 構成の検査と、費用と納期の計算。注文の受け付けでも同じ検査をする (E-10)。 */
+@ApplicationScoped
+public class Configurator {
+
+    private static final List<String> NOT_SELECTABLE = List.of("FEE", "BASE");
+    public static final int MAX_QUANTITY = 3;
+
+    @Inject
+    Catalog catalog;
+
+    /** base はベース製品の部品 ID (品目名)。partIds はオプション部品。 */
+    public record Selection(String base, List<String> partIds, int quantity) {
+    }
+
+    /**
+     * @param disabled 選べない部品と、その理由
+     * @param errors   注文できない理由
+     * @param price    1 台の費用 (特急料金を除く)
+     */
+    public record Quote(Map<String, String> disabled, List<String> errors, BigDecimal price, BigDecimal expressFee,
+                        int extraSeconds, Long normalDueAt, boolean expressAvailable, Long expressDueAt,
+                        String series, long catalogVersion) {
+    }
+
+    public Quote quote(Selection selection, Instant now) {
+        List<String> errors = new ArrayList<>();
+        Part base = selection.base() == null ? null : catalog.part(selection.base());
+        if (base == null || !base.active() || !"BASE".equals(base.category())) {
+            base = null;
+            errors.add("ベースの製品を選んでください");
+        }
+        String series = base == null ? null : base.series();
+        if (selection.quantity() < 1 || selection.quantity() > MAX_QUANTITY) {
+            errors.add("数量は 1 から " + MAX_QUANTITY + " です");
+        }
+        List<Part> selected = new ArrayList<>();
+        for (String id : selection.partIds() == null ? List.<String>of() : selection.partIds()) {
+            Part part = catalog.part(id);
+            if (part == null || !part.active() || NOT_SELECTABLE.contains(part.category())) {
+                errors.add("選べない部品です: " + id);
+            } else if (selected.stream().anyMatch(p -> p.category().equals(part.category()))) {
+                errors.add("同じ区分の部品は 1 つだけです: " + part.name());
+            } else {
+                selected.add(part);
+            }
+        }
+
+        Map<String, String> disabled = new LinkedHashMap<>();
+        for (Part part : catalog.parts()) {
+            if (NOT_SELECTABLE.contains(part.category()) || !part.active()) {
+                continue;
+            }
+            // この部品を選んだ場合の構成 (同じ区分は置き換える)
+            List<Part> with = new ArrayList<>(selected.stream()
+                    .filter(p -> !p.category().equals(part.category())).toList());
+            with.add(part);
+            if (base != null) {
+                with.add(base);
+            }
+            String reason = !"BOTH".equals(part.series()) && !part.series().equals(series)
+                    ? ("A10PRO".equals(part.series()) ? "Pro 専用です" : "A10 専用です")
+                    : Rules.violation(part, with);
+            if (reason != null) {
+                disabled.put(part.partId(), reason);
+            }
+        }
+        selected.stream().filter(p -> disabled.containsKey(p.partId()))
+                .forEach(p -> errors.add(p.name() + ": " + disabled.get(p.partId())));
+
+        catalog.parts().stream()
+                .filter(p -> p.active() && !NOT_SELECTABLE.contains(p.category())
+                        && !"true".equals(p.attributes().get("optional")))
+                .map(Part::category).distinct()
+                .filter(category -> selected.stream().noneMatch(p -> p.category().equals(category)))
+                .forEach(category -> errors.add("必須の区分が未選択です: " + category));
+
+        BigDecimal price = selected.stream().map(Part::price)
+                .reduce(base == null ? BigDecimal.ZERO : base.price(), BigDecimal::add);
+        int extra = selected.stream().mapToInt(Part::extraSeconds).sum();
+
+        boolean red = "A10PRO".equals(series);
+        Estimate estimate = catalog.estimate(red ? 0 : selection.quantity(), red ? selection.quantity() : 0);
+        boolean fresh = estimate != null && estimate.expiresAt() > now.toEpochMilli();
+        if (fresh && !estimate.acceptable()) {
+            errors.add("在庫が足りません");
+        }
+        // 見込みに、部品の取り付けの時間 (模擬) を足す
+        long added = (long) extra * selection.quantity() * 1000;
+        boolean express = fresh && estimate.acceptable() && estimate.expressAvailable();
+        return new Quote(disabled, errors, price, catalog.expressFee(), extra,
+                fresh && estimate.earliestDueAt() != null ? estimate.earliestDueAt() + added : null,
+                express, express ? estimate.expressDueAt() + added : null,
+                series, catalog.version());
+    }
+}

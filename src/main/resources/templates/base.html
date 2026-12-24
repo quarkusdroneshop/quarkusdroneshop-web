@@ -33,6 +33,7 @@
             <ul class="nav navbar-nav navbar-right">
                 <li><a href="/#about">ショップについて</a></li>
                 <li><a href="/#product">ドローンを選ぶ</a></li>
+                {#if config:boolean('droneshop.configurator.enabled')}<li><a href="/configure">見積り</a></li>{/if}
                 <li><a href="/#statusboard">注文状況</a></li>
                 <li><a href="/#gallery">活用シーン</a></li>
                 {#if rewardsEnabled}<li><a href="/rewards">リワード</a></li>{/if}

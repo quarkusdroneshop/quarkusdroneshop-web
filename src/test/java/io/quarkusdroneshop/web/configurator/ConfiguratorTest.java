@@ -1,0 +1,117 @@
+package io.quarkusdroneshop.web.configurator;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import io.smallrye.reactive.messaging.memory.TestOutgoing;
+import io.smallrye.reactive.messaging.memory.TestingConnector;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.reactive.messaging.spi.Connector;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@QuarkusTest
+@TestProfile(ConfiguratorTest.Profile.class)
+public class ConfiguratorTest {
+
+    public static class Profile implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            Map<String, String> config = new HashMap<>();
+            config.put("droneshop.configurator.enabled", "true");
+            config.putAll(TestingConnector.switchIncomingChannelsToTesting("parts-catalog", "delivery-estimate",
+                    "web-updates", "loyalty-updates", "rewards", "rewards-ledger", "customer-360",
+                    "customer-360-history"));
+            config.putAll(TestingConnector.switchOutgoingChannelsToTesting("orders-up"));
+            return config;
+        }
+    }
+
+    @Inject
+    Catalog catalog;
+
+    @Inject
+    @Connector("smallrye-testing")
+    TestingConnector connector;
+
+    @BeforeEach
+    void fill() {
+        catalog.clear();
+        part("QDC_A101", "BASE", "A10", "135.50", Map.of("size", "S", "payload", "150"));
+        part("QDC_A105_Pro02", "BASE", "A10PRO", "633.25", Map.of("size", "L", "payload", "1200"));
+        part("EXPRESS_FEE", "FEE", "BOTH", "50", Map.of());
+        part("CAMERA", "CAMERA", "BOTH", "220", Map.of("weight", "380", "optional", "true"),
+                "sum(CAMERA,SENSOR).weight<=BASE.payload");
+        part("LIDAR", "SENSOR", "A10PRO", "300", Map.of("weight", "450", "optional", "true"),
+                "BASE.item=QDC_A105_Pro02");
+        long soon = System.currentTimeMillis() + 30_000;
+        catalog.put(new Estimate(1, 0, true, soon, false, null, soon + 60_000));
+        catalog.put(new Estimate(0, 1, true, soon, true, soon - 10_000, soon + 60_000));
+    }
+
+    @Test
+    void partsThatDoNotFitTheBaseProductAreDisabledWithAReason() {
+        quote("QDC_A101", List.of()).then().statusCode(200)
+                .body("disabled.CAMERA", containsString("超えます"))
+                .body("disabled.LIDAR", is("Pro 専用です"))
+                .body("errors", empty())
+                .body("expressAvailable", is(false));
+        quote("QDC_A105_Pro02", List.of("CAMERA", "LIDAR")).then()
+                .body("disabled", anEmptyMap())
+                .body("errors", empty())
+                .body("price", is(1153.25f))
+                .body("expressAvailable", is(true));
+        quote("QDC_A101", List.of("CAMERA")).then().body("errors", not(empty()));
+    }
+
+    @Test
+    void thePageRenders() {
+        given().get("/configure").then().statusCode(200).body(containsString("build.js"));
+    }
+
+    @Test
+    void theServerRejectsWrongConfigurationsAndStaleCatalogs() {
+        order("QDC_A101", List.of("CAMERA"), "NORMAL", catalog.version()).then().statusCode(400);
+        order("QDC_A101", List.of(), "NORMAL", catalog.version() - 1).then().statusCode(409);
+        order("QDC_A101", List.of(), "EXPRESS", catalog.version()).then().statusCode(409);
+    }
+
+    @Test
+    void acceptedOrderCarriesTheOptionsAndTheExpressPrice() {
+        TestOutgoing<String> sink = connector.sink("orders-up");
+        sink.clear();
+        order("QDC_A105_Pro02", List.of("LIDAR"), "EXPRESS", catalog.version()).then().statusCode(202)
+                .body("total", is(983.25f));
+        String sent = sink.sent().get(0).getPayload();
+        assertTrue(sent.contains("\"deliveryOption\":\"EXPRESS\""), sent);
+        assertTrue(sent.contains("\"item\":\"QDC_A105_Pro02\""), sent);
+        assertTrue(sent.contains("\"partIds\":[\"LIDAR\"]"), sent);
+    }
+
+    private static io.restassured.response.Response quote(String base, List<String> parts) {
+        return given().contentType("application/json")
+                .body(Map.of("base", base, "partIds", parts, "quantity", 1)).post("/configure/quote");
+    }
+
+    private static io.restassured.response.Response order(String base, List<String> parts, String delivery,
+                                                         long version) {
+        return given().contentType("application/json").body(Map.of("name", "a", "base", base, "partIds", parts,
+                "quantity", 1, "deliveryOption", delivery, "catalogVersion", version)).post("/configure/order");
+    }
+
+    private void part(String id, String category, String series, String price, Map<String, String> attributes,
+                      String... requires) {
+        Map<String, String> all = new HashMap<>(attributes);
+        all.put("item", id);
+        catalog.put(new Part(id, id, category, series, new BigDecimal(price), 0, all, List.of(requires), true, 1));
+    }
+}
