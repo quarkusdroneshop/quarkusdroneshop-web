@@ -1,6 +1,6 @@
 {#include base title='見積りシミュレーション | Quarkus Drone Shop' showHistory=false}
 {#content}
-<section class="ds-section cfg">
+<section class="ds-section cfg cfg-light">
     <div class="container">
         <h2 class="text-center">見積りシミュレーション</h2>
         <p class="text-center ds-muted">製品を選び、オプションを付けると、完成イメージ、費用、納期の目安がその場で変わります。取り付けは工場で模擬します。</p>
@@ -9,8 +9,26 @@
             <li data-step="2"><button type="button">2. オプションを選ぶ</button></li>
             <li data-step="3"><button type="button">3. 見積りと注文</button></li>
         </ol>
-        <div class="row">
-            <div class="col-md-7">
+        <div class="cfg-showroom cfg-pane" data-pane="1">
+            <nav class="cfg-side" id="side"></nav>
+            <div class="cfg-main" id="showroom"><p class="ds-muted">部品カタログを読み込み中…</p></div>
+        </div>
+        <div class="cfg-shop cfg-pane" data-pane="2" hidden>
+            <aside class="cfg-filter">
+                <div id="filter_stage"></div>
+                <h4>絞り込み</h4>
+                <label class="cfg-fit"><input type="checkbox" id="fit_only"> この製品に付くものだけ</label>
+                <div id="category_list"></div>
+            </aside>
+            <div class="cfg-main">
+                <div class="cfg-head"><span class="ds-muted" id="count"></span>
+                    <select class="form-control cfg-sort" id="sort" aria-label="並び順"><option value="">おすすめ順</option><option value="asc">価格の安い順</option><option value="desc">価格の高い順</option></select></div>
+                <ul class="cfg-chips" id="shop_chips"></ul>
+                <div id="options" class="cfg-goods"></div>
+            </div>
+        </div>
+        <div class="row" id="workbench" hidden>
+            <div class="col-md-7" id="stage_home">
                 <div class="ds-panel cfg-stage">
                     <div class="cfg-name" id="model_name">-</div>
                     <svg id="preview" viewBox="0 0 640 400" role="img" aria-label="選んだ構成の完成イメージ"></svg>
@@ -20,11 +38,6 @@
             </div>
             <div class="col-md-5">
                 <div class="ds-panel">
-                    <div class="cfg-pane" data-pane="1"><div id="bases" class="cfg-tiles"><p class="ds-muted">部品カタログを読み込み中…</p></div></div>
-                    <div class="cfg-pane" data-pane="2" hidden>
-                        <div class="cfg-tabs" id="category_tabs"></div>
-                        <div id="options" class="cfg-tiles"></div>
-                    </div>
                     <div class="cfg-pane" data-pane="3" hidden>
                         <table class="table ds-table"><tbody id="breakdown"></tbody></table>
                         <form id="build_form" action="">

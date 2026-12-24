@@ -10,7 +10,7 @@
     var catalog = { parts: [], catalogVersion: 0 };
     var baseId = new URLSearchParams(window.location.search).get('base');
     var selected = {};          // 区分 -> partId
-    var category = null;
+    var category = '';   // '' はすべて
     var step = 1;
     var quote = null;
     var sending = false;
@@ -44,7 +44,7 @@
     function renderPreview() {
         var base = part(baseId);
         $('#preview').empty();
-        var $chips = $('#chips').empty();
+        var $chips = $('#chips, #shop_chips').empty();
         if (!base) { $('#model_name').text('-'); return; }
         $('#model_name').text(name(base.partId));
         partIds().forEach(function (id) { if (part(id)) { $chips.append($('<li>').text(part(id).name)); } });
@@ -120,46 +120,129 @@
     }
 
     /* ---------- 選択 ---------- */
-    function tile(p, isSelected, reason, price) {
-        var $tile = $('<button type="button" class="cfg-tile">').attr('data-id', p.partId)
-            .toggleClass('selected', isSelected).prop('disabled', !!reason).attr('aria-pressed', isSelected);
-        if (p.category === 'BASE') {
-            $tile.append($('<img alt="">').attr('src', p.series === 'A10PRO' ? '/images/drone3.svg' : '/images/drone1.svg'));
-        }
-        $tile.append($('<strong>').text(p.category === 'BASE' ? name(p.partId) : p.name))
-            .append($('<small>').text(price));
-        if (reason) { $tile.append($('<small class="reason">').text(reason)); }
-        return $tile;
+    // 機種の絵がない製品 (カタログに後から足したもの) は、系列の共通の図にする
+    function picture(p) {
+        var folder = p.category === 'BASE' ? '/images/base/' : '/images/part/';
+        var fallback = p.category === 'BASE' ? (p.series === 'A10PRO' ? '/images/drone3.svg' : '/images/drone1.svg')
+            : '/images/part/' + encodeURIComponent(p.category) + '.svg';
+        // 部品の絵がなければ、区分の絵にする
+        return $('<img alt="">').attr('src', folder + encodeURIComponent(p.partId || p.category) + '.svg')
+            .one('error', function () { $(this).attr('src', fallback); });
     }
-    function renderBases() {
-        var $bases = $('#bases').empty();
-        catalog.parts.filter(function (p) { return p.category === 'BASE' && p.active; }).forEach(function (p) {
-            $bases.append(tile(p, p.partId === baseId, null,
-                money(p.price) + (p.series === 'A10PRO' ? ' ・ Pro (赤)' : ' ・ 標準 (白)')));
+    function bases() { return catalog.parts.filter(function (p) { return p.category === 'BASE' && p.active; }); }
+
+    // 製品を選ぶ画面: 左に機種の一覧、右に大きなカードと、付けられる部品の小さなカード
+    function renderShowroom() {
+        var $side = $('#side').empty();
+        [['A10', 'スタンダード (白)'], ['A10PRO', 'プロ (赤)']].forEach(function (group) {
+            $side.append($('<p class="cfg-side-title">').text(group[1]));
+            bases().filter(function (p) { return p.series === group[0]; }).forEach(function (p) {
+                $side.append($('<button type="button" class="cfg-model">').attr('data-id', p.partId)
+                    .toggleClass('selected', p.partId === baseId)
+                    .append(picture(p)).append($('<span>').text(name(p.partId))));
+            });
         });
-        if (!$bases.children().length) { $bases.append($('<p class="ds-muted">').text('部品カタログがまだ届いていません。')); }
+        var $main = $('#showroom').empty();
+        var base = part(baseId);
+        if (!base) { $main.append($('<p class="ds-muted">').text('部品カタログがまだ届いていません。')); return; }
+        var size = { S: '小型', M: '中型', L: '大型' }[base.attributes.size];
+        $main.append($('<div class="cfg-head">').append($('<h3>').text(name(base.partId)))
+            .append($('<button type="button" class="cfg-more">').text('オプションをすべて見る ›')));
+        var $grid = $('<div class="cfg-grid">').appendTo($main);
+        $('<button type="button" class="cfg-hero cfg-more">').append(picture(base))
+            .append($('<strong>').text(name(base.partId)))
+            .append($('<small>').text([size, base.attributes.payload && '積載 ' + base.attributes.payload + ' g',
+                base.series === 'A10PRO' ? '赤' : '白'].filter(Boolean).join(' · ')))
+            .append($('<span class="cfg-hero-price">').text(money(base.price))).appendTo($grid);
+
+        [['空撮コンボ', 'CAMERA,CONTROLLER,SPARE'], ['携行コンボ', 'CASE,CHARGER,SPARE']].forEach(function (combo) {
+            $('<button type="button" class="cfg-card cfg-combo">').attr('data-categories', combo[1])
+                .append($('<span class="cfg-thumbs">').append(picture(base)).append(combo[1].split(',').map(function (c) {
+                    return picture({ category: c, series: base.series })[0];
+                })))
+                .append($('<span>').text(combo[0]))
+                .append($('<small>').text(combo[1].split(',').map(function (c) { return LABELS[c]; }).join(' + ')))
+                .appendTo($grid);
+        });
+        // 区分ごとに、この製品に付けられる部品を 1 つずつ見せる
+        var shown = 0;
+        ['CONTROLLER', 'BATTERY', 'PROP', 'CAMERA', 'SENSOR', 'GOGGLES', 'PAD'].forEach(function (c) {
+            if (shown >= 3) { return; }
+            var fits = catalog.parts.filter(function (p) {
+                return p.active && p.category === c && (selected[c] === p.partId || !(quote && quote.disabled[p.partId]));
+            });
+            if (!fits.length) { return; }
+            var p = fits.filter(function (f) { return selected[c] === f.partId; })[0] || fits[fits.length - 1];
+            $('<button type="button" class="cfg-card cfg-add">').attr({ 'data-id': p.partId, 'data-category': c })
+                .toggleClass('selected', selected[c] === p.partId)
+                .append(picture(p)).append($('<span>').text(p.name)).append($('<small>').text('+' + money(p.price)))
+                .appendTo($grid);
+            shown++;
+        });
+        $grid.append($('<button type="button" class="cfg-card cfg-more">')
+            .append($('<span class="cfg-arrow">').text('→')).append($('<span>').text('さらに表示')));
     }
+
+    // コンボ: 区分ごとに、この製品に付けられる中でいちばん上の部品を選ぶ
+    function applyCombo(categoriesText) {
+        var wanted = categoriesText.split(',');
+        post('/configure/quote', { base: baseId, partIds: [], quantity: quantity() }).done(function (q) {
+            wanted.forEach(function (c) {
+                var fits = catalog.parts.filter(function (p) { return p.active && p.category === c && !q.disabled[p.partId]; });
+                if (fits.length) {
+                    selected[c] = fits.sort(function (a, b) { return Number(b.price) - Number(a.price); })[0].partId;
+                }
+            });
+            step = 2;
+            category = wanted[0];
+            refresh();
+        });
+    }
+
+    // オプションを選ぶ画面: 左に絞り込み、右に部品のカード
     function renderOptions() {
         var list = categories();
-        if (list.indexOf(category) < 0) { category = list[0]; }
-        var $tabs = $('#category_tabs').empty();
-        list.forEach(function (c) {
-            $tabs.append($('<button type="button">').attr('data-category', c).toggleClass('active', c === category)
-                .text((LABELS[c] || c) + (selected[c] ? ' ✓' : '')));
+        if (category && list.indexOf(category) < 0) { category = ''; }
+        var $list = $('#category_list').empty();
+        [''].concat(list).forEach(function (c) {
+            $list.append($('<button type="button">').attr('data-category', c).toggleClass('active', c === category)
+                .text((c ? LABELS[c] || c : 'すべて') + (selected[c] ? ' ✓' : '')));
         });
+
+        var fitOnly = $('#fit_only').prop('checked');
+        var goods = catalog.parts.filter(function (p) {
+            return p.active && HIDDEN.indexOf(p.category) < 0 && (!category || p.category === category)
+                && (!fitOnly || !(quote && quote.disabled[p.partId]));
+        });
+        var order = $('#sort').val();
+        if (order) {
+            goods.sort(function (a, b) { return (Number(a.price) - Number(b.price)) * (order === 'asc' ? 1 : -1); });
+        }
+        $('#count').text(goods.length + ' 点の部品');
         var $options = $('#options').empty();
-        catalog.parts.filter(function (p) { return p.active && p.category === category; }).forEach(function (p) {
-            $options.append(tile(p, selected[category] === p.partId, quote && quote.disabled[p.partId],
-                '+' + money(p.price)));
+        goods.forEach(function (p) {
+            var on = selected[p.category] === p.partId;
+            var reason = quote && quote.disabled[p.partId];
+            var $card = $('<button type="button" class="cfg-good">').attr({ 'data-id': p.partId,
+                'data-category': p.category, 'aria-pressed': on }).toggleClass('selected', on).prop('disabled', !!reason)
+                .append($('<span class="cfg-good-shot">').append(picture(p)))
+                .append($('<span class="cfg-good-name">').text(p.name))
+                .append($('<span class="cfg-good-price">').text(money(p.price)));
+            if (reason) { $card.append($('<span class="reason">').text(reason)); }
+            else { $card.append($('<span class="cfg-good-add">').text(on ? '✓' : '+')); }
+            $options.append($card);
         });
     }
 
     function render() {
-        renderBases();
+        renderShowroom();
         renderOptions();
         renderPreview();
         $('.cfg-steps li').each(function () { $(this).toggleClass('active', $(this).data('step') === step); });
         $('.cfg-pane').each(function () { $(this).prop('hidden', $(this).data('pane') !== step); });
+        $('#workbench').prop('hidden', step !== 3);
+        // 完成イメージは、オプションを選ぶ間は絞り込みの上に置く
+        $(step === 2 ? '#filter_stage' : '#stage_home').append($('.cfg-stage'));
         $('#prev').prop('disabled', step === 1);
         $('#next').toggle(step < 3);
         if (!quote) { return; }
@@ -212,11 +295,19 @@
         });
     }
 
-    $('#bases').on('click', '.cfg-tile', function () { baseId = $(this).data('id'); refresh(); });
-    $('#category_tabs').on('click', 'button', function () { category = $(this).data('category'); render(); });
-    $('#options').on('click', '.cfg-tile', function () {
-        var id = $(this).data('id');
-        if (selected[category] === id) { delete selected[category]; } else { selected[category] = id; }
+    $('#side').on('click', '.cfg-model', function () { baseId = $(this).data('id'); render(); refresh(); });
+    $('#showroom').on('click', '.cfg-more', function () { step = 2; render(); });
+    $('#showroom').on('click', '.cfg-combo', function () { applyCombo(String($(this).data('categories'))); });
+    $('#showroom').on('click', '.cfg-add', function () {
+        var c = $(this).data('category'), id = $(this).data('id');
+        if (selected[c] === id) { delete selected[c]; } else { selected[c] = id; }
+        refresh();
+    });
+    $('#category_list').on('click', 'button', function () { category = String($(this).data('category')); render(); });
+    $('#fit_only, #sort').on('change', render);
+    $('#options').on('click', '.cfg-good', function () {
+        var c = $(this).data('category'), id = $(this).data('id');
+        if (selected[c] === id) { delete selected[c]; } else { selected[c] = id; }
         refresh();
     });
     $('.cfg-steps').on('click', 'li', function () { step = $(this).data('step'); render(); });
