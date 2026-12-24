@@ -30,8 +30,11 @@ function displayFriendlyStatus(status) {
         default: return '<span class="ds-st ds-st-wait">' + Droneshop.escapeHtml(status) + '</span>';
     }
 }
-function displayFriendlyPreparedBy(v) {
-    return (v === undefined || v === null || v === 'null') ? '' : Droneshop.escapeHtml(v);
+/* 購入番号は注文 ID の先頭 8 桁。全体はマウスを重ねると見られる */
+function displayPurchaseNumber(orderId) {
+    if (!orderId) { return ''; }
+    return '<span title="' + Droneshop.escapeHtml(orderId) + '">'
+        + Droneshop.escapeHtml(String(orderId).slice(0, 8).toUpperCase()) + '</span>';
 }
 function rowId(itemId) { return 'row-' + itemId; }
 
@@ -41,7 +44,7 @@ function line(state) {
         + '<td>' + Droneshop.escapeHtml(state.name) + '</td>'
         + '<td>' + Droneshop.escapeHtml(displayFriendlyItem(state.item)) + '</td>'
         + '<td>' + displayFriendlyStatus(state.status) + '</td>'
-        + '<td>' + displayFriendlyPreparedBy(state.madeBy) + '</td></tr>';
+        + '<td>' + displayPurchaseNumber(state.orderId) + '</td></tr>';
 }
 function refreshBoardEmpty() {
     $('#board_empty').toggle($('#status_body tr').length === 0);
@@ -140,7 +143,7 @@ $('#order_form').submit(function (event) {
     }).done(function (res) {
         cart = [];
         $('#myModal').modal('hide');
-        trackPendingItems(sentItems);
+        trackPendingItems(sentItems, order.id);
         showBanner('success', 'ご注文を受け付けました。状況は下の表に表示されます。');
         toastr.success('ご注文を受け付けました。');
         if (rewardsEnabled && res && res.reward && res.reward.rewardAmount != null) {
@@ -157,12 +160,13 @@ $('#order_form').submit(function (event) {
 });
 
 /* 受付済みだが状況イベント (web-updates) がまだ届いていない明細を、表に仮表示してタイムアウトを監視する */
-function trackPendingItems(items) {
+function trackPendingItems(items, orderId) {
     items.forEach(function (e) {
         var id = rowId(e.itemId);
         $('#status_body').prepend(
             '<tr id="' + id + '" class="pending" data-pending="1"><td>' + Droneshop.escapeHtml(e.name) + '</td><td>'
-            + Droneshop.escapeHtml(displayFriendlyItem(e.item)) + '</td><td><span class="ds-st ds-st-wait">受付済み</span></td><td></td></tr>');
+            + Droneshop.escapeHtml(displayFriendlyItem(e.item)) + '</td><td><span class="ds-st ds-st-wait">受付済み</span></td><td>'
+            + displayPurchaseNumber(orderId) + '</td></tr>');
         setTimeout(function () {
             var $row = $('#' + id);
             if ($row.attr('data-pending') === '1') {   // まだ仮表示のまま = 状況イベント未着
