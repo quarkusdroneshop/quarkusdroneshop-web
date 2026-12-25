@@ -50,11 +50,17 @@ public class DashboardResource {
     @Broadcast
     Publisher<Customer360> customer360;
 
+    @Inject
+    BoardSnapshot board;
+
     @GET
     @Path("/stream")
     @Produces(MediaType.SERVER_SENT_EVENTS) // denotes that server side events (SSE) will be produced
     public void dashboardStream(@Context SseEventSink sink, @Context Sse sse) {
-        stream(updater, sink, sse);
+        // 接続したときは、直近の状態を先に送る (その後の更新は、そのまま続ける)
+        Multi<DashboardUpdate> recent = Multi.createFrom()
+                .deferred(() -> Multi.createFrom().iterable(board.recent(System.currentTimeMillis())));
+        send(Multi.createBy().merging().streams(recent, multi(updater)), sink, sse);
     }
 
     @GET

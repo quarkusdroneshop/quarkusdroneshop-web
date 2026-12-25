@@ -56,6 +56,30 @@ class DashboardResourceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aNewConnectionReceivesTheStateSentBeforeIt() throws Exception {
+        TestIncoming<DashboardUpdate> incoming =
+                (TestIncoming<DashboardUpdate>) (TestIncoming<?>) connector.source("web-updates");
+        incoming.deliver(new DashboardUpdate("snap-order", "snap-item", "a", "QDC_A101",
+                OrderStatus.IN_PROGRESS, null));
+        Thread.sleep(500);
+        CountDownLatch latch = new CountDownLatch(1);
+        Client client = ClientBuilder.newClient();
+        try (SseEventSource source = SseEventSource.target(client.target("http://localhost:8080/dashboard/stream"))
+                .build()) {
+            source.register(event -> {
+                if (event.readData(String.class).contains("snap-item")) {
+                    latch.countDown();
+                }
+            });
+            source.open();
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "earlier state should be replayed");
+        } finally {
+            client.close();
+        }
+    }
+
+    @Test
     void testRewardsStreamEndpointExists() throws Exception {
         AtomicBoolean connected = new AtomicBoolean(false);
 
