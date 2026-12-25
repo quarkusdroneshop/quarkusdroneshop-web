@@ -139,10 +139,27 @@ public class Configurator {
         int wait = 0;
         for (Part part : selected) {
             Long count = current.get(part.partId());
-            if (count != null && count < selection.quantity()) {
+            if (count != null && count < (long) selection.quantity() * perUnit(base, part)) {
                 waiting.add(part.name());
                 Integer seconds = catalog.restockSeconds(part.partId());
                 wait = Math.max(wait, seconds == null ? 120 : seconds);
+            }
+        }
+        // 製造ラインで作るときは、標準部品も使う。同じ区分の部品を選んでいれば、そちらを使う
+        if (!immediate && base != null) {
+            for (String entry : base.attributes().getOrDefault("bom", "").split(",")) {
+                String[] pair = entry.trim().split(":");
+                Part standard = pair.length == 2 ? catalog.part(pair[0]) : null;
+                if (standard == null
+                        || selected.stream().anyMatch(p -> p.category().equals(standard.category()))) {
+                    continue;
+                }
+                Long count = current.get(standard.partId());
+                if (count != null && count < (long) selection.quantity() * Integer.parseInt(pair[1])) {
+                    waiting.add(standard.name());
+                    Integer seconds = catalog.restockSeconds(standard.partId());
+                    wait = Math.max(wait, seconds == null ? 120 : seconds);
+                }
             }
         }
         if (base != null) {
@@ -171,6 +188,21 @@ public class Configurator {
                         : fresh && estimate.earliestDueAt() != null ? estimate.earliestDueAt() + added : null,
                 express, express ? estimate.expressDueAt() + added : null,
                 series, catalog.version(), stock, waiting, wait, estimateState);
+    }
+
+    /** 1 台で使う個数。標準部品と置き換える部品は、標準の個数を使う。 */
+    private int perUnit(Part base, Part part) {
+        if (base == null) {
+            return 1;
+        }
+        for (String entry : base.attributes().getOrDefault("bom", "").split(",")) {
+            String[] pair = entry.trim().split(":");
+            Part standard = pair.length == 2 ? catalog.part(pair[0]) : null;
+            if (standard != null && standard.category().equals(part.category())) {
+                return Integer.parseInt(pair[1]);
+            }
+        }
+        return 1;
     }
 
     /** 製品の在庫は品目名、部品の在庫は partId で持つ。 */
