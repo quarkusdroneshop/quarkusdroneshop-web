@@ -240,7 +240,9 @@ h2{margin:0 0 10px;font-size:30px}
 .cfg-color{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:2px solid #eef1f5;border-radius:8px;padding:14px 6px;color:#111827;font-size:13px}
 .cfg-color small{color:#6b7280}
 .cfg-color.selected{border-color:#111827}
-.cfg-swatch{width:44px;height:44px;border-radius:50%;border:1px solid #d1d5db;box-shadow:inset 0 6px 10px rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25)}
+/* 色見本: 角の小さい四角に、斜めの光沢 (色は JS が background-color で入れる) */
+.cfg-swatch{width:56px;height:56px;border-radius:4px;box-shadow:0 0 0 1px rgba(17,24,39,.14),0 2px 6px rgba(17,24,39,.10);background-image:linear-gradient(157deg,rgba(255,255,255,.16) 0,rgba(255,255,255,.12) 60%,rgba(0,0,0,.30) 61%,rgba(0,0,0,.16) 100%)}
+.cfg-color:hover .cfg-swatch{filter:brightness(1.07)}
 .cfg-light h4{color:var(--text);font-weight:700}
 
 .cfg-stock { display: block; color: #2f7d4f; font-size: .8rem; }

@@ -163,7 +163,7 @@
                 var on = (selected.COLOR || '') === p.partId;
                 $colors.append($('<button type="button" class="cfg-color">').attr({ 'data-id': p.partId, 'aria-pressed': on })
                     .toggleClass('selected', on)
-                    .append($('<span class="cfg-swatch">').css('background', p.attributes.c2))
+                    .append($('<span class="cfg-swatch">').css('background-color', p.attributes.c2))
                     .append($('<span>').text(p.name))
                     .append($('<small>').text(Number(p.price) ? '+' + money(p.price) : '追加費用なし')));
             });
