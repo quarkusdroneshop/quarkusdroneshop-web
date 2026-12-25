@@ -78,7 +78,7 @@ public class Catalog {
         put(new Estimate((Integer) record.get("whiteQty"), (Integer) record.get("redQty"),
                 (Boolean) record.get("acceptable"), (Long) record.get("earliestDueAt"),
                 (Boolean) record.get("expressAvailable"), (Long) record.get("expressDueAt"),
-                (Long) record.get("expiresAt")));
+                (Long) record.get("expiresAt"), (Long) record.get("calculatedAt")));
     }
 
     public void put(Part part) {

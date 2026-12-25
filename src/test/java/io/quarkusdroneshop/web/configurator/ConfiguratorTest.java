@@ -55,8 +55,8 @@ public class ConfiguratorTest {
         part("LIDAR", "SENSOR", "A10PRO", "300", Map.of("weight", "450", "optional", "true"),
                 "BASE.item=QDC_A105_Pro02");
         long soon = System.currentTimeMillis() + 30_000;
-        catalog.put(new Estimate(1, 0, true, soon, false, null, soon + 60_000));
-        catalog.put(new Estimate(0, 1, true, soon, true, soon - 10_000, soon + 60_000));
+        catalog.put(new Estimate(1, 0, true, soon, false, null, soon + 60_000, System.currentTimeMillis()));
+        catalog.put(new Estimate(0, 1, true, soon, true, soon - 10_000, soon + 60_000, System.currentTimeMillis()));
     }
 
     @Test
@@ -109,6 +109,25 @@ public class ConfiguratorTest {
                 .body("stock.QDC_A105_Pro02", is(4))
                 .body("expressAvailable", is(false));
         order("QDC_A105_Pro02", List.of("LIDAR"), "NORMAL", catalog.version()).then().statusCode(202);
+    }
+
+    @Test
+    void theOrderCarriesTheDueDateShownOnTheScreen() {
+        TestOutgoing<String> sink = connector.sink("orders-up");
+        sink.clear();
+        order("QDC_A105_Pro02", List.of("LIDAR"), "NORMAL", catalog.version()).then().statusCode(202);
+        org.junit.jupiter.api.Assertions.assertTrue(
+                sink.sent().get(0).getPayload().contains("\"promisedDueAt\":"));
+    }
+
+    @Test
+    void anEstimateThatStoppedArrivingIsShownAsProvisional() {
+        quote("QDC_A105_Pro02", List.of()).then().body("estimateState", is("CURRENT"));
+        long now = System.currentTimeMillis();
+        catalog.put(new Estimate(0, 1, true, now + 30_000, false, null, now + 10_000, now - 50_000));
+        quote("QDC_A105_Pro02", List.of()).then().body("estimateState", is("PROVISIONAL"));
+        catalog.put(new Estimate(0, 1, true, now + 30_000, false, null, now - 1_000, now - 70_000));
+        quote("QDC_A105_Pro02", List.of()).then().body("estimateState", is("UNKNOWN"));
     }
 
     private static io.restassured.response.Response quote(String base, List<String> parts) {

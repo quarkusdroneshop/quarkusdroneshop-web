@@ -25,6 +25,25 @@ public class DashboardUpdate {
 
     public final String madeBy;
 
+    // ここから下は、工場で作る注文だけに入る (ない通知もある)
+    public final String stage;
+
+    public final String lineState;
+
+    public final String process;
+
+    public final Long dueAt;
+
+    public final Long promisedDueAt;
+
+    public final Boolean simulated;
+
+    /** 工場の項目がない通知。 */
+    public DashboardUpdate(String orderId, String itemId, String name, String item, OrderStatus status,
+                           String madeBy) {
+        this(orderId, itemId, name, item, status, madeBy, null, null, null, null, null, null);
+    }
+
     @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
     public DashboardUpdate(
             @JsonProperty("orderId") final String orderId,
@@ -32,7 +51,19 @@ public class DashboardUpdate {
             @JsonProperty("name") String name,
             @JsonProperty("item") String item,
             @JsonProperty("status") OrderStatus status,
-            @JsonProperty("madeBy") String madeBy) {
+            @JsonProperty("madeBy") String madeBy,
+            @JsonProperty("stage") String stage,
+            @JsonProperty("lineState") String lineState,
+            @JsonProperty("process") String process,
+            @JsonProperty("dueAt") Long dueAt,
+            @JsonProperty("promisedDueAt") Long promisedDueAt,
+            @JsonProperty("simulated") Boolean simulated) {
+        this.stage = stage;
+        this.lineState = lineState;
+        this.process = process;
+        this.dueAt = dueAt;
+        this.promisedDueAt = promisedDueAt;
+        this.simulated = simulated;
         this.orderId = orderId;
         this.itemId = itemId;
         this.name = name;

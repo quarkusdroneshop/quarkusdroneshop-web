@@ -49,6 +49,10 @@ public class ConfiguratorResource {
     @ConfigProperty(name = "droneshop.order.send-timeout-seconds", defaultValue = "10")
     long sendTimeoutSeconds;
 
+    /** 回答納期に持たせる余裕。処理にかかる数秒で、遅延の承認が出ないようにする。 */
+    @ConfigProperty(name = "droneshop.configurator.promise-margin-seconds", defaultValue = "30")
+    long promiseMarginSeconds;
+
     @Inject
     Catalog catalog;
 
@@ -143,6 +147,12 @@ public class ConfiguratorResource {
         message.put("location", storeId);
         message.put("deliveryOption", express ? "EXPRESS" : "NORMAL");
         message.put("catalogVersion", quote.catalogVersion());
+        // 画面で答えた納期。見込みがないとき (確認中) は、納期を約束しない
+        Long answered = express ? quote.expressDueAt() : quote.normalDueAt();
+        Long promised = answered == null ? null : answered + promiseMarginSeconds * 1000;
+        if (promised != null) {
+            message.put("promisedDueAt", promised);
+        }
         message.put("qdca10LineItems", pro ? List.of() : lines);
         message.put("qdca10proLineItems", pro ? lines : List.of());
         try {

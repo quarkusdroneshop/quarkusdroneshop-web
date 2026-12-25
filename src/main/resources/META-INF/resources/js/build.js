@@ -30,7 +30,11 @@
     function part(id) { return catalog.parts.filter(function (p) { return p.partId === id; })[0]; }
     function name(id) { return String(id).replace(/_/g, '-'); }
     function money(v) { return '$' + Number(v).toFixed(2); }
-    function due(at) { return at ? new Date(at).toLocaleTimeString() + ' ごろ' : '確認中'; }
+    function due(at) {
+        if (!at) { return '確認中'; }
+        var provisional = quote && quote.estimateState === 'PROVISIONAL';
+        return new Date(at).toLocaleTimeString() + ' ごろ' + (provisional ? ' (暫定)' : '');
+    }
     function post(url, body) {
         return $.ajax({ type: 'POST', url: url, data: JSON.stringify(body), contentType: 'application/json',
             dataType: 'json', timeout: 20000 });

@@ -38,12 +38,38 @@ function displayPurchaseNumber(orderId) {
 }
 function rowId(itemId) { return 'row-' + itemId; }
 
+/* 工場の注文の工程と段階 */
+var PROCESS_LABELS = { RETRIEVE: '出庫', TRANSPORT: '搬送', PROCESS: '加工', SORT: '仕分け' };
+function badge(cls, text) { return '<span class="ds-st ds-st-' + cls + '">' + text + '</span>'; }
+function formatDue(at) { return new Date(at).toLocaleTimeString(); }
+function displayProgress(state) {
+    if (!state.stage) { return displayFriendlyStatus(state.status); }
+    if (state.status === 'CANCELLED') { return badge('err', '取消'); }
+    if (state.stage === 'DELIVERED') { return badge('ok', '配送完了'); }
+    if (state.stage === 'SHIPPED') { return badge('ok', '出荷完了'); }
+    if (state.status === 'FULFILLED') { return badge('ok', '完了'); }
+    switch (state.lineState) {
+        case 'IN_PRODUCTION':
+            return badge('prog', PROCESS_LABELS[state.process] ? PROCESS_LABELS[state.process] + '中' : '製造中');
+        case 'REWORK': return badge('warn', '作り直し中');
+        case 'PLANNED': return badge('prog', '納期確定');
+        default: return badge('wait', '受付済み');
+    }
+}
+/* 完了していない明細の納期と、回答より遅れる場合の知らせ */
+function displayDue(state) {
+    if (!state.dueAt || state.status !== 'IN_PROGRESS') { return ''; }
+    var late = state.promisedDueAt && state.dueAt > state.promisedDueAt;
+    return '<div class="ds-due' + (late ? ' ds-due-late' : '') + '">' + (late ? '納期が変わりました ' : '納期 ')
+        + formatDue(state.dueAt) + ' ごろ' + (state.simulated ? ' (模擬製造)' : '') + '</div>';
+}
+
 function line(state) {
     var cls = state.status === 'CANCELLED' ? ' class="table-danger"' : '';
     return '<tr id="' + Droneshop.escapeHtml(rowId(state.itemId)) + '"' + cls + '>'
         + '<td>' + Droneshop.escapeHtml(state.name) + '</td>'
         + '<td>' + Droneshop.escapeHtml(displayFriendlyItem(state.item)) + '</td>'
-        + '<td>' + displayFriendlyStatus(state.status) + '</td>'
+        + '<td>' + displayProgress(state) + displayDue(state) + '</td>'
         + '<td>' + displayPurchaseNumber(state.orderId) + '</td></tr>';
 }
 function refreshBoardEmpty() {
@@ -181,9 +207,27 @@ function trackPendingItems(items, orderId) {
 }
 
 /* ---------- 注文状況ボード (SSE) ---------- */
+const boardRows = {};   // itemId ごとの最後の状態
+const clearTimers = {};
+
 function display(state) {
-    $('#' + rowId(state.itemId)).replaceWith(line(state));
-    setTimeout(function () { $('#' + rowId(state.itemId)).remove(); refreshBoardEmpty(); }, BOARD_CLEAR_MS);
+    var id = rowId(state.itemId);
+    $('#' + id).replaceWith(line(state));
+    clearTimeout(clearTimers[id]);
+    // 工場の注文は、出荷完了のあと配送完了が届くまで残す
+    if (state.status === 'FULFILLED' && state.stage && state.stage !== 'DELIVERED') { return; }
+    clearTimers[id] = setTimeout(function () {
+        $('#' + id).remove(); delete boardRows[state.itemId]; refreshBoardEmpty();
+    }, BOARD_CLEAR_MS);
+}
+
+/* 段階を持たない通知が後から届いても、分かっている段階や納期を消さない */
+function mergeState(state) {
+    var previous = boardRows[state.itemId] || {};
+    var merged = Object.assign({}, previous);
+    Object.keys(state).forEach(function (k) { if (state[k] !== null) { merged[k] = state[k]; } });
+    boardRows[state.itemId] = merged;
+    return merged;
 }
 
 $(function () {
@@ -191,6 +235,7 @@ $(function () {
         name: 'board',
         onMessage: function (state) {
             if (!state || state.itemId == null) { return; }
+            state = mergeState(state);
             var $existing = $('#' + rowId(state.itemId));
             if (state.status === 'IN_PROGRESS') {
                 if ($existing.length) { $existing.replaceWith(line(state)); }

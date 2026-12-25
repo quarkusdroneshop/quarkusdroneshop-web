@@ -25,6 +25,10 @@ public class Configurator {
     @ConfigProperty(name = "droneshop.configurator.machine-restock-seconds", defaultValue = "180")
     int machineRestockSeconds;
 
+    /** 見込みがこの時間より古ければ「暫定」にする。 */
+    @ConfigProperty(name = "droneshop.configurator.provisional-after-seconds", defaultValue = "45")
+    long provisionalAfterSeconds;
+
     /** base はベース製品の部品 ID (品目名)。partIds はオプション部品。 */
     public record Selection(String base, List<String> partIds, int quantity) {
     }
@@ -40,7 +44,7 @@ public class Configurator {
     public record Quote(Map<String, String> disabled, List<String> errors, BigDecimal price, BigDecimal expressFee,
                         int extraSeconds, Long normalDueAt, boolean expressAvailable, Long expressDueAt,
                         String series, long catalogVersion, Map<String, Long> stock, List<String> waiting,
-                        int waitSeconds) {
+                        int waitSeconds, String estimateState) {
     }
 
     public Quote quote(Selection selection, Instant now) {
@@ -131,14 +135,20 @@ public class Configurator {
                 wait = Math.max(wait, machineRestockSeconds);
             }
         }
+        // 生産管理は 30 秒ごとに見込みを送り直す。届かなくなったら、期限までは「暫定」にする
+        String estimateState = !fresh ? "UNKNOWN"
+                : now.toEpochMilli() - estimate.calculatedAt() > provisionalAfterSeconds * 1000 ? "PROVISIONAL"
+                : "CURRENT";
         // 見込みに、部品の取り付けの時間 (模擬) を足す
-        long added = ((long) extra * selection.quantity() + wait) * 1000;
+        // 見込みの時刻は計算した時点のものなので、経過した時間も足す
+        long age = fresh ? Math.max(0, now.toEpochMilli() - estimate.calculatedAt()) : 0;
+        long added = ((long) extra * selection.quantity() + wait) * 1000 + age;
         // 補充を待つ注文は、特急にできない
         boolean express = wait == 0 && fresh && estimate.acceptable() && estimate.expressAvailable();
         return new Quote(disabled, errors, price, catalog.expressFee(), extra,
                 fresh && estimate.earliestDueAt() != null ? estimate.earliestDueAt() + added : null,
                 express, express ? estimate.expressDueAt() + added : null,
-                series, catalog.version(), stock, waiting, wait);
+                series, catalog.version(), stock, waiting, wait, estimateState);
     }
 
     /** 製品の在庫は品目名、部品の在庫は partId で持つ。 */
