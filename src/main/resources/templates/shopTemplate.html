@@ -34,6 +34,7 @@
                 <p>Quarkus Drone Shop は、空撮・点検・配送・学習など、さまざまな用途のドローンを取りそろえたドローン専門店です。初めての 1 台から、業務で使うプロ向けの機体まで、用途に合わせてお選びいただけます。</p>
                 <p>ご注文は 1 回に複数機種をまとめて行え、受付後の状況は「注文状況」でリアルタイムに確認できます。{#if rewardsEnabled}メールアドレスを登録すると、リワードポイントが貯まります。{/if}</p>
                 <p class="ds-note">このサイトは、Quarkus と Apache Kafka、OpenShift 上で動作するイベント駆動アプリケーションのデモです。商品・価格・店舗はすべて架空のものです。</p>
+                {#if config:boolean('droneshop.configurator.enabled')}<p><a class="btn btn-ds btn-sm" href="/audience/board">QR コードで注文する画面</a></p>{/if}
             </div>
         </div>
     </div>
