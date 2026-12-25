@@ -197,7 +197,10 @@ h2{margin:0 0 10px;font-size:30px}
 .cfg-head button{background:none;border:0;color:#4b5563}
 .cfg-shop{display:flex;gap:28px;align-items:flex-start}
 .cfg-shop[hidden]{display:none}
-.cfg-filter{width:300px;flex:none;position:sticky;top:70px;max-height:calc(100vh - 160px);overflow-y:auto}
+.cfg-filter{width:300px;flex:none;position:sticky;top:70px;max-height:calc(100vh - 160px);overflow-y:auto;padding:0 8px 0 4px}
+/* 枠はスクロールするので、左端に接すると、チェックボックスの縁が切れる */
+.cfg-fit{display:flex;align-items:center;gap:8px;padding:2px 0}
+.cfg-fit input[type=checkbox]{width:16px;height:16px;margin:0;flex:none}
 .cfg-filter .cfg-stage{position:static;padding:0;border:0}
 .cfg-filter .cfg-name{font-size:15px;margin-bottom:6px}
 .cfg-filter .cfg-chips,.cfg-filter .cfg-stage p{display:none}
