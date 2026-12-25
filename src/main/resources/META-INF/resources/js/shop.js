@@ -58,7 +58,7 @@ function displayProgress(state) {
 /* 残り時間の表示は、通知が無くても進める */
 setInterval(function () {
     $('[data-due]').each(function () { $(this).text(relativeDue(Number($(this).attr('data-due')))); });
-}, 30000);
+}, 1000);
 
 /* 完了していない明細の発送の目安と、回答より遅れる場合の知らせ */
 function displayDue(state) {
