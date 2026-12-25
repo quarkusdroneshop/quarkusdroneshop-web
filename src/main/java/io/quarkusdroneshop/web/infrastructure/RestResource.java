@@ -64,6 +64,9 @@ public class RestResource {
     RewardLedgerStore rewardLedgerStore;
 
     @Inject
+    Pseudonym pseudonym;
+
+    @Inject
     Template shopTemplate;
 
     @Inject
@@ -159,6 +162,7 @@ public class RestResource {
     @Path("/history")
     @Produces(MediaType.APPLICATION_JSON)
     public List<Customer360> history(@QueryParam("name") String customerName) {
-        return customer360HistoryStore.getHistory(customerName);
+        // 公開される注文の名前は仮名なので、入力された名前も同じ方法で仮名にして引く
+        return customer360HistoryStore.getHistory(pseudonym.of(customerName));
     }
 }
