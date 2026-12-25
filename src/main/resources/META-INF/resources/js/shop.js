@@ -123,6 +123,8 @@ $('#item_form').submit(function (event) {
 
     cart.push({ type: $('#item_type').val(), itemId: uuidv4(), item: item, name: name, price: price });
     lastOrderName = name;
+    // 再読み込みや別の画面の後でも購入履歴を引けるように、このブラウザに覚えておく
+    localStorage.setItem('order_name', name);
     displayCustomer360(name);
     displayCurrentOrder();
 
@@ -355,7 +357,7 @@ function renderHistory(profiles) {
 }
 
 $('#historyModal').on('show.bs.modal', function () {
-    var name = lastOrderName || ($('#name').val() || '').trim() || Droneshop.getRewardsEmail();
+    var name = lastOrderName || ($('#name').val() || '').trim() || localStorage.getItem('order_name') || Droneshop.getRewardsEmail();
     if (!name) { renderHistory([]); return; }
     $.getJSON('/history', { name: name })
         .done(renderHistory)

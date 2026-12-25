@@ -344,6 +344,7 @@
         if (sending || !quote) { return; }
         sending = true;
         $('#submit').prop('disabled', true);
+        localStorage.setItem('order_name', $('#name').val().trim()); // 購入履歴で使う
         post('/configure/order', {
             name: $('#name').val(), base: baseId, partIds: partIds(), quantity: quantity(),
             deliveryOption: $('input[name=delivery]:checked').val(), catalogVersion: catalog.catalogVersion, holdId: holdId
