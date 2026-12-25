@@ -35,3 +35,11 @@ patches:
       - op: replace
         path: /spec/to/name
         value: web-candidate
+  # candidate には、観客向けの入口を作らない
+  - target: { kind: Route, name: web-audience }
+    patch: |-
+      $patch: delete
+      apiVersion: route.openshift.io/v1
+      kind: Route
+      metadata:
+        name: web-audience

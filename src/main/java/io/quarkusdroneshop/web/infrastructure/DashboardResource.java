@@ -15,6 +15,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.sse.OutboundSseEvent;
@@ -30,6 +31,9 @@ public class DashboardResource {
     private static final Duration HEARTBEAT_INTERVAL = Duration.ofSeconds(15);
 
     Logger logger = Logger.getLogger(DashboardResource.class);
+
+    @Inject
+    Pseudonym pseudonym;
 
     @Inject
     @Channel("web-updates")
@@ -64,10 +68,9 @@ public class DashboardResource {
         }
         // 会員の画面: その会員の通知だけを、入力された値に戻して送る (イベントは仮名で届く)
         String member = pseudonym.ofMember(name);
-        stream(Multi.createFrom().publisher(FlowAdapters.toFlowPublisher(rewards))
+        send(multi(rewards)
                 .select().where(event -> member.equalsIgnoreCase(event.customerName))
-                .onItem().transform(event -> new RewardEvent(name, event.orderId, event.rewardAmount))
-                .convert().toPublisher(), sink, sse);
+                .onItem().transform(event -> new RewardEvent(name, event.orderId, event.rewardAmount)), sink, sse);
     }
 
     @GET
@@ -77,8 +80,16 @@ public class DashboardResource {
         stream(customer360, sink, sse);
     }
 
+    private static <T> Multi<T> multi(Publisher<T> source) {
+        return Multi.createFrom().publisher(FlowAdapters.toFlowPublisher(source));
+    }
+
     private <T> void stream(Publisher<T> source, SseEventSink sink, Sse sse) {
-        Multi<OutboundSseEvent> data = Multi.createFrom().publisher(FlowAdapters.toFlowPublisher(source))
+        send(multi(source), sink, sse);
+    }
+
+    private <T> void send(Multi<T> source, SseEventSink sink, Sse sse) {
+        Multi<OutboundSseEvent> data = source
                 .onItem().transform(item -> sse.newEventBuilder()
                         .mediaType(MediaType.APPLICATION_JSON_TYPE)
                         .data(item)

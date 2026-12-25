@@ -1,0 +1,21 @@
+# 観客向けの入口 (N-15)。ホスト名は自動で web-audience-<namespace>.apps... になり、
+# web は、この名前で来たリクエストに、観客ページに要るものだけを返す (AudienceHostFilter)。
+# 独自のホスト名にする場合は、ConfigMap droneshop-config の AUDIENCE_PUBLIC_HOST にも同じ名前を入れる。
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: web-audience
+  labels:
+    app: web
+  annotations:
+    haproxy.router.openshift.io/disable_cookies: "true"
+    haproxy.router.openshift.io/hsts_header: max-age=31536000;includeSubDomains
+spec:
+  to:
+    kind: Service
+    name: web
+  port:
+    targetPort: 8080-tcp
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

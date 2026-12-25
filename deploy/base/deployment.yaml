@@ -51,6 +51,14 @@ spec:
             # 購入履歴を仮名で引くための秘密の値 (order-events と同じ Secret。作り直したら web を再起動する)
             - name: DRONESHOP_PSEUDONYM_SECRET
               valueFrom: { secretKeyRef: { name: dataproducts-pseudonym, key: secret, optional: true } }
+            # 観客の注文 (F-19)。進行者のトークンがなければ、受付は開けられない
+            - name: DRONESHOP_AUDIENCE_ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: web-audience, key: admin-token, optional: true } }
+            # QR コードに入れる URL (https://<web-audience の Route のホスト名>/audience)
+            - name: DRONESHOP_AUDIENCE_PUBLIC_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: AUDIENCE_PUBLIC_URL, optional: true } }
+            - name: DRONESHOP_AUDIENCE_PUBLIC_HOST
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: AUDIENCE_PUBLIC_HOST, optional: true } }
           livenessProbe:
             httpGet: { path: /q/health/live, port: 8080 }
             initialDelaySeconds: 15
