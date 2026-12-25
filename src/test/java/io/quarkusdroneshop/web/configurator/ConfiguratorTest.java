@@ -181,4 +181,26 @@ public class ConfiguratorTest {
         all.put("item", id);
         catalog.put(new Part(id, id, category, series, new BigDecimal(price), 0, all, List.of(requires), true, 1));
     }
+
+    @Test
+    void 見積りを取り置くと_見込みが変わっても_発送までの時間は変わらない() {
+        Map<String, Object> request = new HashMap<>(Map.of("base", "QDC_A101", "partIds", List.of(), "quantity", 1));
+        var first = given().contentType("application/json").body(request).post("/configure/quote")
+                .then().statusCode(200).body("holdId", notNullValue()).body("holdSeconds", greaterThan(290))
+                .extract().jsonPath();
+        String holdId = first.getString("holdId");
+        long lead = first.getLong("normalDueAt") - System.currentTimeMillis();
+
+        long later = System.currentTimeMillis() + 600_000;
+        catalog.put(new Estimate(1, 0, true, later, false, null, later, System.currentTimeMillis()));
+        request.put("holdId", holdId);
+        var held = given().contentType("application/json").body(request).post("/configure/quote")
+                .then().statusCode(200).body("holdId", equalTo(holdId)).extract().jsonPath();
+        assertEquals(lead, held.getLong("normalDueAt") - System.currentTimeMillis(), 5_000);
+
+        // 構成を変えたら、取り置きは引き継がない
+        request.put("quantity", 2);
+        given().contentType("application/json").body(request).post("/configure/quote")
+                .then().statusCode(200).body("holdId", not(equalTo(holdId)));
+    }
 }

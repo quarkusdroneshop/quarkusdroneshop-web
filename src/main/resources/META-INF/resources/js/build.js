@@ -13,6 +13,8 @@
     var category = '';   // '' はすべて
     var step = 1;
     var quote = null;
+    var holdId = null;
+    var holdUntil = 0;
     var sending = false;
     var sequence = 0;
 
@@ -264,16 +266,33 @@
 
     function refresh() {
         var current = ++sequence;
-        post('/configure/quote', { base: baseId, partIds: partIds(), quantity: quantity() }).done(function (q) {
-            if (current !== sequence) { return; }
-            quote = q;
-            // 前に選んだ部品が条件に合わなくなったら外して、もう一度計算する
-            var removed = Object.keys(selected).filter(function (c) { return q.disabled[selected[c]]; });
-            removed.forEach(function (c) { delete selected[c]; });
-            if (removed.length) { refresh(); return; }
-            if (q.catalogVersion !== catalog.catalogVersion) { load(); return; }
-            render();
-        });
+        post('/configure/quote', { base: baseId, partIds: partIds(), quantity: quantity(), holdId: holdId })
+            .done(function (q) {
+                if (current !== sequence) { return; }
+                quote = q;
+                holdId = q.holdId || null;
+                holdUntil = q.holdId ? Date.now() + q.holdSeconds * 1000 : 0;
+                countdown();
+                // 前に選んだ部品が条件に合わなくなったら外して、もう一度計算する
+                var removed = Object.keys(selected).filter(function (c) { return q.disabled[selected[c]]; });
+                removed.forEach(function (c) { delete selected[c]; });
+                if (removed.length) { refresh(); return; }
+                if (q.catalogVersion !== catalog.catalogVersion) { load(); return; }
+                render();
+            });
+    }
+
+    /* 取り置きの残り時間。切れたら見積りを取り直す */
+    function countdown() {
+        $('#hold').prop('hidden', !holdUntil);
+        if (!holdUntil) { return; }
+        var left = Math.max(0, Math.round((holdUntil - Date.now()) / 1000));
+        $('#hold_left').text(Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2));
+        if (!left) {
+            holdId = null;
+            holdUntil = 0;
+            refresh();
+        }
     }
 
     function load() {
@@ -316,7 +335,7 @@
         $('#submit').prop('disabled', true);
         post('/configure/order', {
             name: $('#name').val(), base: baseId, partIds: partIds(), quantity: quantity(),
-            deliveryOption: $('input[name=delivery]:checked').val(), catalogVersion: catalog.catalogVersion
+            deliveryOption: $('input[name=delivery]:checked').val(), catalogVersion: catalog.catalogVersion, holdId: holdId
         }).done(function (r) {
             $('#result').attr('class', 'alert alert-success').empty()
                 .append(document.createTextNode('ご注文を受け付けました。購入番号 '
@@ -334,5 +353,6 @@
 
     $.getJSON('/images/base/geometry.json').done(function (g) { geometry = g; if (quote) { render(); } });
     load();
+    setInterval(countdown, 1000);
     setInterval(refresh, 10000);   // 発送の目安を更新する
 }());

@@ -45,6 +45,21 @@ public class Configurator {
                         int extraSeconds, Long normalDueAt, boolean expressAvailable, Long expressDueAt,
                         String series, long catalogVersion, Map<String, Long> stock, List<String> waiting,
                         int waitSeconds, String estimateState) {
+
+        /** 取り置いた「発送までの時間」を、今を起点にした目安にする。特急を選べるかは、今の状況のまま。 */
+        public Quote held(QuoteHolds.Hold hold, Instant now) {
+            long at = now.toEpochMilli();
+            Long normal = normalDueAt;
+            if (normal != null) {
+                normal = at + hold.normalLeadMillis();
+            }
+            Long express = expressDueAt;
+            if (express != null && hold.expressLeadMillis() != null) {
+                express = at + hold.expressLeadMillis();
+            }
+            return new Quote(disabled, errors, price, expressFee, extraSeconds, normal, expressAvailable, express,
+                    series, catalogVersion, stock, waiting, waitSeconds, estimateState);
+        }
     }
 
     public Quote quote(Selection selection, Instant now) {

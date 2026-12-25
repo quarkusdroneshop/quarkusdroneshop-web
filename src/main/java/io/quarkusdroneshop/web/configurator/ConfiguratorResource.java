@@ -14,6 +14,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.eclipse.microprofile.reactive.messaging.Emitter;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -60,6 +61,9 @@ public class ConfiguratorResource {
     Configurator configurator;
 
     @Inject
+    QuoteHolds holds;
+
+    @Inject
     RewardAvailability rewardAvailability;
 
     @Inject
@@ -74,7 +78,12 @@ public class ConfiguratorResource {
 
     @RegisterForReflection
     public record Order(String name, String base, List<String> partIds, int quantity, String deliveryOption,
-                        long catalogVersion) {
+                        long catalogVersion, String holdId) {
+    }
+
+    /** holdId は、前の見積りで受け取った取り置き。 */
+    @RegisterForReflection
+    public record QuoteRequest(String base, List<String> partIds, int quantity, String holdId) {
     }
 
     @GET
@@ -99,9 +108,25 @@ public class ConfiguratorResource {
     @POST
     @Path("/quote")
     @Produces(MediaType.APPLICATION_JSON)
-    public Configurator.Quote quote(Configurator.Selection selection) {
+    public Map<String, Object> quote(QuoteRequest request) {
         check();
-        return configurator.quote(selection, Instant.now());
+        Instant now = Instant.now();
+        Configurator.Selection selection = new Configurator.Selection(request.base(), request.partIds(),
+                request.quantity());
+        Configurator.Quote quote = configurator.quote(selection, now);
+        QuoteHolds.Hold hold = holds.find(request.holdId(), selection, now);
+        if (hold == null) {
+            hold = holds.hold(selection, quote, now);
+        } else {
+            quote = quote.held(hold, now);
+        }
+        Map<String, Object> body = mapper.convertValue(quote, new TypeReference<>() {
+        });
+        if (hold != null) {
+            body.put("holdId", hold.id());
+            body.put("holdSeconds", hold.remainingSeconds(now));
+        }
+        return body;
     }
 
     @POST
@@ -114,8 +139,12 @@ public class ConfiguratorResource {
             return error(400, "お名前を 60 文字以内で入力してください。");
         }
         Instant now = Instant.now();
-        Configurator.Quote quote = configurator.quote(
-                new Configurator.Selection(order.base(), order.partIds(), order.quantity()), now);
+        Configurator.Selection selection = new Configurator.Selection(order.base(), order.partIds(), order.quantity());
+        Configurator.Quote quote = configurator.quote(selection, now);
+        QuoteHolds.Hold hold = holds.find(order.holdId(), selection, now);
+        if (hold != null) {
+            quote = quote.held(hold, now);
+        }
         if (order.catalogVersion() != quote.catalogVersion()) {
             return error(409, "部品カタログが更新されました。構成を選び直してください。");
         }
