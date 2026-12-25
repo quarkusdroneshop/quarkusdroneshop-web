@@ -52,6 +52,9 @@ spec:
             - name: DRONESHOP_PSEUDONYM_SECRET
               valueFrom: { secretKeyRef: { name: dataproducts-pseudonym, key: secret, optional: true } }
             # 観客の注文 (F-19)。進行者のトークンがなければ、受付は開けられない
+            # 機材を選ぶ画面と会場の画面。工場連携と一緒に有効にする
+            - name: DRONESHOP_CONFIGURATOR_ENABLED
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: DRONESHOP_CONFIGURATOR_ENABLED, optional: true } }
             - name: DRONESHOP_AUDIENCE_ADMIN_TOKEN
               valueFrom: { secretKeyRef: { name: web-audience, key: admin-token, optional: true } }
             # QR コードに入れる URL (https://<web-audience の Route のホスト名>/audience)
