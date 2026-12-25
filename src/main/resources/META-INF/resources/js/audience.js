@@ -11,7 +11,7 @@
         document.getElementById('menu_name').textContent = mine.menu;
         document.getElementById('stage').textContent = Audience.label(mine.update);
         var due = Audience.due(mine.update);
-        document.getElementById('due').textContent = due ? '納期 ' + due : '';
+        document.getElementById('due').textContent = due ? '発送の目安 ' + due : '';
         message.textContent = 'ご注文を受け付けました。';
     }
 

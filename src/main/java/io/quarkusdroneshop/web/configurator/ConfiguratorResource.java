@@ -124,7 +124,7 @@ public class ConfiguratorResource {
         }
         boolean express = "EXPRESS".equals(order.deliveryOption());
         if (express && !quote.expressAvailable()) {
-            return error(409, "特急は今は選べません。通常の納期を選んでください。");
+            return error(409, "特急は今は選べません。通常の発送を選んでください。");
         }
         BigDecimal price = express ? quote.price().add(quote.expressFee()) : quote.price();
         String orderId = UUID.randomUUID().toString();

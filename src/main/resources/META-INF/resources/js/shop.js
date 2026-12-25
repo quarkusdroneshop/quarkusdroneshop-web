@@ -41,7 +41,6 @@ function rowId(itemId) { return 'row-' + itemId; }
 /* 工場の注文の工程と段階 */
 var PROCESS_LABELS = { RETRIEVE: '出庫', TRANSPORT: '搬送', PROCESS: '加工', SORT: '仕分け' };
 function badge(cls, text) { return '<span class="ds-st ds-st-' + cls + '">' + text + '</span>'; }
-function formatDue(at) { return new Date(at).toLocaleTimeString(); }
 function displayProgress(state) {
     if (!state.stage) { return displayFriendlyStatus(state.status); }
     if (state.status === 'CANCELLED') { return badge('err', '取消'); }
@@ -52,16 +51,21 @@ function displayProgress(state) {
         case 'IN_PRODUCTION':
             return badge('prog', PROCESS_LABELS[state.process] ? PROCESS_LABELS[state.process] + '中' : '製造中');
         case 'REWORK': return badge('warn', '作り直し中');
-        case 'PLANNED': return badge('prog', '納期確定');
+        case 'PLANNED': return badge('prog', '発送日確定');
         default: return badge('wait', '受付済み');
     }
 }
-/* 完了していない明細の納期と、回答より遅れる場合の知らせ */
+/* 残り時間の表示は、通知が無くても進める */
+setInterval(function () {
+    $('[data-due]').each(function () { $(this).text(relativeDue(Number($(this).attr('data-due')))); });
+}, 30000);
+
+/* 完了していない明細の発送の目安と、回答より遅れる場合の知らせ */
 function displayDue(state) {
     if (!state.dueAt || state.status !== 'IN_PROGRESS') { return ''; }
     var late = state.promisedDueAt && state.dueAt > state.promisedDueAt;
-    return '<div class="ds-due' + (late ? ' ds-due-late' : '') + '">' + (late ? '納期が変わりました ' : '納期 ')
-        + formatDue(state.dueAt) + ' ごろ' + (state.simulated ? ' (模擬製造)' : '') + '</div>';
+    return '<div class="ds-due' + (late ? ' ds-due-late' : '') + '">' + (late ? '発送の予定が変わりました ' : '発送の目安 ')
+        + '<span data-due="' + Number(state.dueAt) + '">' + relativeDue(state.dueAt) + '</span>' + (state.simulated ? ' (模擬製造)' : '') + '</div>';
 }
 
 function line(state) {

@@ -33,7 +33,7 @@
     function due(at) {
         if (!at) { return '確認中'; }
         var provisional = quote && quote.estimateState === 'PROVISIONAL';
-        return new Date(at).toLocaleTimeString() + ' ごろ' + (provisional ? ' (暫定)' : '');
+        return relativeDue(at) + (provisional ? ' (暫定)' : '');
     }
     function post(url, body) {
         return $.ajax({ type: 'POST', url: url, data: JSON.stringify(body), contentType: 'application/json',
@@ -254,7 +254,7 @@
             + (quote.waitSeconds ? ' (補充待ち)' : '') : '-');
         var $waiting = $('#waiting').empty().prop('hidden', !quote.waiting.length);
         if (quote.waiting.length) {
-            $waiting.text(quote.waiting.join('、') + ' は在庫が足りないため、補充を待って製造します。納期の目安に補充の'
+            $waiting.text(quote.waiting.join('、') + ' は在庫が足りないため、補充を待って製造します。発送の目安に補充の'
                 + minutes(quote.waitSeconds) + 'を含みます。特急は選べません。');
         }
         var $errors = $('#errors').empty();
@@ -334,5 +334,5 @@
 
     $.getJSON('/images/base/geometry.json').done(function (g) { geometry = g; if (quote) { render(); } });
     load();
-    setInterval(refresh, 10000);   // 納期の目安を更新する
+    setInterval(refresh, 10000);   // 発送の目安を更新する
 }());

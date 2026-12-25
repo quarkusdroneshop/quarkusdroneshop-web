@@ -8,11 +8,11 @@ var Audience = (function () {
         if (u.status === 'FULFILLED') { return '完成'; }
         if (u.lineState === 'IN_PRODUCTION') { return PROCESS[u.process] || '製造中'; }
         if (u.lineState === 'REWORK') { return '作り直し中'; }
-        return u.lineState === 'PLANNED' ? '納期確定' : '受付済み';
+        return u.lineState === 'PLANNED' ? '発送日確定' : '受付済み';
     }
     function due(u) {
         if (!u || !u.dueAt || u.status !== 'IN_PROGRESS') { return ''; }
-        return new Date(u.dueAt).toLocaleTimeString() + ' ごろ';
+        return relativeDue(u.dueAt);
     }
     function label(u) { return stage(u) + (u && u.simulated ? ' (模擬製造)' : ''); }
     return { label: label, due: due };
