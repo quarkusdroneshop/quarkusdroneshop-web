@@ -250,6 +250,9 @@ h2{margin:0 0 10px;font-size:30px}
 
 .cfg-stock { display: block; color: #2f7d4f; font-size: .8rem; }
 .cfg-stock.out { color: #b45309; font-weight: 600; }
+.cfg-ship { display: block; color: #6b7280; font-size: .8rem; }
+.cfg-ship.now { color: #2f7d4f; }
+.cfg-ship.lead { color: #b45309; font-weight: 600; }
 .cfg-waiting { padding: 8px 12px; border-radius: 8px; background: #fff7ed; color: #9a3412; }
 
 .ds-due { font-size: .8rem; color: #6b7280; margin-top: .2rem; }

@@ -118,10 +118,12 @@ public class Configurator {
                 .reduce(base == null ? BigDecimal.ZERO : base.price(), BigDecimal::add);
         int extra = selected.stream().mapToInt(Part::extraSeconds).sum();
 
+        // 取り付けも取り寄せもない構成は、ラインを通さず、すぐ発送する (生産管理の production.ship-without-line と合わせる)
+        boolean immediate = base != null && extra == 0;
         boolean red = "A10PRO".equals(series);
         Estimate estimate = catalog.estimate(red ? 0 : selection.quantity(), red ? selection.quantity() : 0);
         boolean fresh = estimate != null && estimate.expiresAt() > now.toEpochMilli();
-        if (fresh && !estimate.acceptable()) {
+        if (!immediate && fresh && !estimate.acceptable()) {
             errors.add("在庫が足りません");
         }
         Map<String, Long> current = catalog.stock();
@@ -150,6 +152,10 @@ public class Configurator {
                 wait = Math.max(wait, machineRestockSeconds);
             }
         }
+        // 取り寄せの部品は、いちばん長いものを待つ
+        for (Part part : selected) {
+            wait = Math.max(wait, Integer.parseInt(part.attributes().getOrDefault("leadSeconds", "0")));
+        }
         // 生産管理は 30 秒ごとに見込みを送り直す。届かなくなったら、期限までは「暫定」にする
         String estimateState = !fresh ? "UNKNOWN"
                 : now.toEpochMilli() - estimate.calculatedAt() > provisionalAfterSeconds * 1000 ? "PROVISIONAL"
@@ -159,9 +165,10 @@ public class Configurator {
         long age = fresh ? Math.max(0, now.toEpochMilli() - estimate.calculatedAt()) : 0;
         long added = ((long) extra * selection.quantity() + wait) * 1000 + age;
         // 補充を待つ注文は、特急にできない
-        boolean express = wait == 0 && fresh && estimate.acceptable() && estimate.expressAvailable();
+        boolean express = !immediate && wait == 0 && fresh && estimate.acceptable() && estimate.expressAvailable();
         return new Quote(disabled, errors, price, catalog.expressFee(), extra,
-                fresh && estimate.earliestDueAt() != null ? estimate.earliestDueAt() + added : null,
+                immediate ? Long.valueOf(now.toEpochMilli() + wait * 1000L)
+                        : fresh && estimate.earliestDueAt() != null ? estimate.earliestDueAt() + added : null,
                 express, express ? estimate.expressDueAt() + added : null,
                 series, catalog.version(), stock, waiting, wait, estimateState);
     }

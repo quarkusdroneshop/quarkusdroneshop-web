@@ -84,6 +84,20 @@ public class ConfiguratorTest {
     }
 
     @Test
+    void aConfigurationWithoutFittingShipsAtOnceAndLeadTimePartsWait() {
+        quote("QDC_A105_Pro02", List.of()).then()
+                .body("extraSeconds", is(0))
+                .body("waitSeconds", is(0))
+                .body("expressAvailable", is(false))
+                .body("normalDueAt", lessThanOrEqualTo(System.currentTimeMillis() + 1_000));
+        part("GOGGLES", "GOGGLES", "BOTH", "480", Map.of("optional", "true", "leadSeconds", "90"));
+        quote("QDC_A105_Pro02", List.of("GOGGLES")).then()
+                .body("waitSeconds", is(90))
+                .body("waiting", empty())
+                .body("expressAvailable", is(false));
+    }
+
+    @Test
     void thePageRenders() {
         given().get("/configure").then().statusCode(200).body(containsString("build.js"));
     }
@@ -179,7 +193,9 @@ public class ConfiguratorTest {
                       String... requires) {
         Map<String, String> all = new HashMap<>(attributes);
         all.put("item", id);
-        catalog.put(new Part(id, id, category, series, new BigDecimal(price), 0, all, List.of(requires), true, 1));
+        catalog.put(new Part(id, id, category, series, new BigDecimal(price),
+                // オプション部品は取り付けに時間がかかる
+                "BASE".equals(category) || "FEE".equals(category) ? 0 : 40, all, List.of(requires), true, 1));
     }
 
     @Test

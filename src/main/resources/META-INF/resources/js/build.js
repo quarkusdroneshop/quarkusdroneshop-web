@@ -27,6 +27,16 @@
     }
     function minutes(seconds) { return seconds < 60 ? seconds + ' 秒' : '約 ' + Math.round(seconds / 60) + ' 分'; }
 
+    // 部品ごとの発送の重み: 取り寄せ、取り付け、なし (同梱)
+    function weight(p) {
+        var lead = Number(p.attributes.leadSeconds || 0);
+        if (lead) { return $('<small class="cfg-ship lead">').text('取り寄せ ' + minutes(lead)); }
+        if (p.extraSeconds) { return $('<small class="cfg-ship">').text('取り付け ' + minutes(p.extraSeconds)); }
+        return $('<small class="cfg-ship now">').text('すぐ発送');
+    }
+    // 取り付けも待ちもない構成は、時刻ではなく「すぐ発送」と書く
+    function shipping(at) { return quote.extraSeconds === 0 && !quote.waitSeconds ? 'すぐ発送' : due(at); }
+
     function quantity() { return parseInt($('#quantity').val(), 10); }
     function partIds() { return Object.keys(selected).map(function (c) { return selected[c]; }); }
     function part(id) { return catalog.parts.filter(function (p) { return p.partId === id; })[0]; }
@@ -215,7 +225,8 @@
                 'data-category': p.category, 'aria-pressed': on }).toggleClass('selected', on).prop('disabled', !!reason)
                 .append($('<span class="cfg-good-shot">').append(picture(p)))
                 .append($('<span class="cfg-good-name">').text(p.name))
-                .append($('<span class="cfg-good-price">').text(money(p.price))).append(stockLabel(p.partId));
+                .append($('<span class="cfg-good-price">').text(money(p.price))).append(stockLabel(p.partId))
+                .append(weight(p));
             if (reason) { $card.append($('<span class="reason">').text(reason)); }
             else { $card.append($('<span class="cfg-good-add">').text(on ? '✓' : '+')); }
             $options.append($card);
@@ -245,15 +256,15 @@
         var price = Number(quote.price) * quantity();
         var expressPrice = price + Number(quote.expressFee) * quantity();
         $('#normal_price').text(price.toFixed(2));
-        $('#normal_due').text(due(quote.normalDueAt));
+        $('#normal_due').text(shipping(quote.normalDueAt));
         $('#express_price').text(expressPrice.toFixed(2));
         $('#express_due').text(quote.expressAvailable ? due(quote.expressDueAt) : '今は選べません');
         $('#express').prop('disabled', !quote.expressAvailable);
         if (!quote.expressAvailable) { $('input[value=NORMAL]').prop('checked', true); }
         var express = $('#express').prop('checked');
         $('#total').text(base ? money(express ? expressPrice : price) : '-');
-        $('#total_due').text(base ? due(express ? quote.expressDueAt : quote.normalDueAt)
-            + (quote.waitSeconds ? ' (補充待ち)' : '') : '-');
+        $('#total_due').text(base ? shipping(express ? quote.expressDueAt : quote.normalDueAt)
+            + (quote.waiting.length ? ' (補充待ち)' : quote.waitSeconds ? ' (取り寄せ)' : '') : '-');
         var $waiting = $('#waiting').empty().prop('hidden', !quote.waiting.length);
         if (quote.waiting.length) {
             $waiting.text(quote.waiting.join('、') + ' は在庫が足りないため、補充を待って製造します。発送の目安に補充の'
