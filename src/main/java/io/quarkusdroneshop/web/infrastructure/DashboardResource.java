@@ -56,8 +56,18 @@ public class DashboardResource {
     @GET
     @Path("/rewards/stream")
     @Produces(MediaType.SERVER_SENT_EVENTS)
-    public void streamRewards(@Context SseEventSink sink, @Context Sse sse) {
-        stream(rewards, sink, sse);
+    public void streamRewards(@QueryParam("name") String name,
+                              @Context SseEventSink sink, @Context Sse sse) {
+        if (name == null || name.isBlank()) {
+            stream(rewards, sink, sse);
+            return;
+        }
+        // 会員の画面: その会員の通知だけを、入力された値に戻して送る (イベントは仮名で届く)
+        String member = pseudonym.ofMember(name);
+        stream(Multi.createFrom().publisher(FlowAdapters.toFlowPublisher(rewards))
+                .select().where(event -> member.equalsIgnoreCase(event.customerName))
+                .onItem().transform(event -> new RewardEvent(name, event.orderId, event.rewardAmount))
+                .convert().toPublisher(), sink, sse);
     }
 
     @GET

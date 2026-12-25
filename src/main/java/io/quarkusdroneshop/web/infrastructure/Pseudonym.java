@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Optional;
 
 /** お客様の名前の仮名。order-events の Flink SQL と同じ計算をする。 */
@@ -23,6 +24,14 @@ public class Pseudonym {
             return value;
         }
         return hash(key, value);
+    }
+
+    /** 会員番号 (メールアドレス) は大文字と小文字を区別しないので、小文字にしてから仮名にする。 */
+    public String ofMember(String value) {
+        if (value == null || secret.orElse("").isEmpty()) {
+            return value;
+        }
+        return of(value.trim().toLowerCase(Locale.ROOT));
     }
 
     static String hash(String key, String value) {

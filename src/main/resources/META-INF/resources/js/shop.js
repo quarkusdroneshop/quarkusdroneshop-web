@@ -278,7 +278,7 @@ function displayRewardPoint(email) {
         .done(function (s) { showRewardChip(Number(s.totalPoints) || 0); })
         .fail(function () { console.warn('reward summary unavailable'); });
 
-    rewardConn = Droneshop.connectSse('/dashboard/rewards/stream', {
+    rewardConn = Droneshop.connectSse('/dashboard/rewards/stream?name=' + encodeURIComponent(email), {
         name: 'rewards',
         onMessage: function (reward) {
             if (!reward || reward.rewardAmount == null || !reward.customerName

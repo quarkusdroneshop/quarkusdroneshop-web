@@ -155,7 +155,10 @@ public class RestResource {
         if (!rewardAvailability.isEnabled()) {
             throw new jakarta.ws.rs.NotFoundException();
         }
-        return rewardLedgerStore.summary(customerName);
+        // reward のイベントは会員番号の仮名で届く。応答には、入力された値を返す
+        RewardSummary summary = rewardLedgerStore.summary(pseudonym.ofMember(customerName));
+        summary.customerName = customerName;
+        return summary;
     }
 
     @GET

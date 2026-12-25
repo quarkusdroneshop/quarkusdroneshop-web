@@ -54,7 +54,7 @@ function start(email) {
     $('#rw_forget').show();
     loadSummary();
     if (rwConn) { rwConn.close(); }
-    rwConn = Droneshop.connectSse('/dashboard/rewards/stream', {
+    rwConn = Droneshop.connectSse('/dashboard/rewards/stream?name=' + encodeURIComponent(email), {
         name: 'rewards',
         onMessage: function (r) {
             if (r && r.customerName && r.customerName.toLowerCase() === currentEmail.toLowerCase()) {
