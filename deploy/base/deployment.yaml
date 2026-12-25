@@ -48,6 +48,10 @@ spec:
               valueFrom: { configMapKeyRef: { name: droneshop-config, key: STORE_ID, optional: true } }
             - name: BSITE_APICURIO_REGISTRY_URL
               valueFrom: { configMapKeyRef: { name: droneshop-config, key: BSITE_APICURIO_REGISTRY_URL, optional: true } }
+            - name: APICURIO_REGISTRY_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: APICURIO_REGISTRY_URL, optional: true } }
+            - name: BACKOFFICE_REGISTRY_URL
+              valueFrom: { configMapKeyRef: { name: droneshop-config, key: BACKOFFICE_REGISTRY_URL, optional: true } }
             # 購入履歴を仮名で引くための秘密の値 (order-events と同じ Secret。作り直したら web を再起動する)
             - name: DRONESHOP_PSEUDONYM_SECRET
               valueFrom: { secretKeyRef: { name: dataproducts-pseudonym, key: secret, optional: true } }
