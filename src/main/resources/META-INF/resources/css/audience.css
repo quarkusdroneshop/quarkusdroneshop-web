@@ -1,0 +1,15 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f7fb; color: #141b33; }
+main { max-width: 26rem; margin: 0 auto; padding: 1.25rem; text-align: center; }
+main.wide { max-width: 60rem; }
+h1 { font-size: 1.4rem; }
+.note { color: #5b6275; }
+#menus button { display: block; width: 100%; margin: .75rem 0; padding: 1.1rem; font-size: 1.05rem; font-weight: 700;
+    border: 2px solid #2a4fd0; border-radius: 12px; background: #fff; color: #141b33; }
+#menus button:disabled { opacity: .4; }
+.nickname { font-size: 1.5rem; font-weight: 700; }
+.stage { font-size: 2rem; font-weight: 700; color: #2a4fd0; }
+.url { font-size: 2rem; font-weight: 700; word-break: break-all; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 1.2rem; }
+th, td { padding: .5rem; border-bottom: 1px solid #d8dbe6; text-align: left; }
+details { margin-top: 2rem; text-align: left; color: #5b6275; }
+.qr { width: min(18rem, 60vw); height: auto; }

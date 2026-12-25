@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会場の注文状況 | Quarkus Drone Shop</title>
+<link rel="stylesheet" href="/css/audience.css">
+</head>
+<body>
+<main class="wide" id="board" data-public-url="{publicUrl}">
+  <h1>ドローンを注文してみよう</h1>
+  <img class="qr" src="/audience/qr.svg" alt="注文ページの QR コード">
+  <p class="url" id="url"></p>
+  <p id="open_state" class="note" role="status"></p>
+  <table>
+    <thead><tr><th>ニックネーム</th><th>構成</th><th>状況</th><th>納期</th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table>
+  <details>
+    <summary>進行者の操作</summary>
+    <form id="admin">
+      <input type="password" id="token" placeholder="進行者のトークン" autocomplete="off">
+      <button type="submit" data-open="true">受付を開始 (前の回は消えます)</button>
+      <button type="submit" data-open="false">受付を終了</button>
+    </form>
+    <p id="admin_result" role="status"></p>
+  </details>
+</main>
+<script src="/js/audience-common.js"></script>
+<script src="/js/audience-board.js"></script>
+</body>
+</html>

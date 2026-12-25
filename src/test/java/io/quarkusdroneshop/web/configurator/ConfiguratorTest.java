@@ -33,6 +33,7 @@ public class ConfiguratorTest {
                     "web-updates", "loyalty-updates", "rewards", "rewards-ledger", "customer-360",
                     "customer-360-history"));
             config.putAll(TestingConnector.switchOutgoingChannelsToTesting("orders-up"));
+            config.put("droneshop.audience.admin-token", "test-token");
             return config;
         }
     }
@@ -128,6 +129,31 @@ public class ConfiguratorTest {
         quote("QDC_A105_Pro02", List.of()).then().body("estimateState", is("PROVISIONAL"));
         catalog.put(new Estimate(0, 1, true, now + 30_000, false, null, now - 1_000, now - 70_000));
         quote("QDC_A105_Pro02", List.of()).then().body("estimateState", is("UNKNOWN"));
+    }
+
+    @Test
+    void theAudienceCanOrderOncePerDeviceWhileOpen() {
+        TestOutgoing<String> sink = connector.sink("orders-up");
+        String body = "{\"menu\":\"easy\"}";
+        given().contentType("application/json").header("X-Admin-Token", "wrong").body("{\"open\":true}")
+                .post("/audience/admin/open").then().statusCode(401);
+        given().contentType("application/json").body(body).post("/audience/order").then().statusCode(409);
+        given().contentType("application/json").header("X-Admin-Token", "test-token").body("{\"open\":true}")
+                .post("/audience/admin/open").then().statusCode(200);
+        sink.clear();
+        String cookie = given().contentType("application/json").body(body).post("/audience/order").then()
+                .statusCode(202).extract().cookie("audience");
+        org.junit.jupiter.api.Assertions.assertTrue(
+                sink.sent().get(0).getPayload().contains("\"audience\":true"));
+        given().contentType("application/json").cookie("audience", cookie).body(body).post("/audience/order")
+                .then().statusCode(409);
+        given().cookie("audience", cookie).get("/audience/state").then().body("mine.menu", is("かんたん"));
+        given().get("/audience/orders").then().body("orders.size()", is(1));
+        given().get("/audience").then().statusCode(200);
+        given().get("/audience/board").then().statusCode(200);
+        given().get("/audience/qr.svg").then().statusCode(200).body(containsString("<svg"));
+        given().contentType("application/json").header("X-Admin-Token", "test-token").body("{\"open\":false}")
+                .post("/audience/admin/open").then().statusCode(200);
     }
 
     private static io.restassured.response.Response quote(String base, List<String> parts) {

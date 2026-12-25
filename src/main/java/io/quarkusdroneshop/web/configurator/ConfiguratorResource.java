@@ -127,16 +127,25 @@ public class ConfiguratorResource {
             return error(409, "特急は今は選べません。通常の納期を選んでください。");
         }
         BigDecimal price = express ? quote.price().add(quote.expressFee()) : quote.price();
-
         String orderId = UUID.randomUUID().toString();
+        if (!send(orderId, name, order.base(), order.partIds(), order.quantity(), express, price, quote, false)) {
+            return error(503, "注文を送信できませんでした。時間をおいてもう一度お試しください。");
+        }
+        return Response.accepted(Map.of("orderId", orderId,
+                "total", price.multiply(BigDecimal.valueOf(order.quantity())))).build();
+    }
+
+    /** 注文を orders-in に送る。送れなければ false。audience は観客の QR コード注文。 */
+    boolean send(String orderId, String name, String base, List<String> partIds, int quantity, boolean express,
+                 BigDecimal price, Configurator.Quote quote, boolean audience) {
         List<Map<String, Object>> lines = new ArrayList<>();
-        for (int i = 0; i < order.quantity(); i++) {
+        for (int i = 0; i < quantity; i++) {
             Map<String, Object> line = new LinkedHashMap<>();
             line.put("itemId", UUID.randomUUID().toString());
-            line.put("item", order.base());
+            line.put("item", base);
             line.put("name", name);
             line.put("price", price);
-            line.put("partIds", order.partIds());
+            line.put("partIds", partIds);
             line.put("extraSeconds", quote.extraSeconds());
             lines.add(line);
         }
@@ -147,25 +156,26 @@ public class ConfiguratorResource {
         message.put("location", storeId);
         message.put("deliveryOption", express ? "EXPRESS" : "NORMAL");
         message.put("catalogVersion", quote.catalogVersion());
+        if (audience) {
+            message.put("audience", true);
+        }
         // 画面で答えた納期。見込みがないとき (確認中) は、納期を約束しない
         Long answered = express ? quote.expressDueAt() : quote.normalDueAt();
-        Long promised = answered == null ? null : answered + promiseMarginSeconds * 1000;
-        if (promised != null) {
-            message.put("promisedDueAt", promised);
+        if (answered != null) {
+            message.put("promisedDueAt", answered + promiseMarginSeconds * 1000);
         }
         message.put("qdca10LineItems", pro ? List.of() : lines);
         message.put("qdca10proLineItems", pro ? lines : List.of());
         try {
             orders.send(mapper.writeValueAsString(message)).toCompletableFuture()
                     .get(sendTimeoutSeconds, TimeUnit.SECONDS);
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return error(503, "注文を送信できませんでした。");
+            return false;
         } catch (ExecutionException | TimeoutException e) {
-            return error(503, "注文を送信できませんでした。時間をおいてもう一度お試しください。");
+            return false;
         }
-        return Response.accepted(Map.of("orderId", orderId,
-                "total", price.multiply(BigDecimal.valueOf(order.quantity())))).build();
     }
 
     private void check() {
