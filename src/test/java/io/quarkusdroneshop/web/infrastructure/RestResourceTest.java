@@ -40,7 +40,10 @@ class RestResourceTest {
             .get("/")
             .then()
             .statusCode(200)
-            .contentType(containsString("text/html"));
+            .contentType(containsString("text/html"))
+            // 見積りが無効な環境は、今までどおり、カートに追加する
+            .body(containsString("data-whatever=\"QDC_A101\""))
+            .body(org.hamcrest.Matchers.not(containsString("/configure?base=")));
     }
 
     @Test

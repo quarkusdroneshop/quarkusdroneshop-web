@@ -61,6 +61,14 @@ public class ConfiguratorTest {
     }
 
     @Test
+    void theShopPageSendsEachProductToTheEstimatePage() {
+        given().get("/").then().statusCode(200)
+                .body(containsString("href=\"/configure?base=QDC_A101\""))
+                .body(containsString("href=\"/configure?base=QDC_A105_Pro04\""))
+                .body(not(containsString("data-whatever=\"QDC_A101\"")));
+    }
+
+    @Test
     void partsThatDoNotFitTheBaseProductAreDisabledWithAReason() {
         quote("QDC_A101", List.of()).then().statusCode(200)
                 .body("disabled.CAMERA", containsString("超えます"))
