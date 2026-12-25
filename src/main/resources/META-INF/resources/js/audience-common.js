@@ -1,6 +1,6 @@
 /* 観客ページと会場画面で共通の表示 */
 var Audience = (function () {
-    var PROCESS = { RETRIEVE: '出庫中', TRANSPORT: '搬送中', PROCESS: '加工中', SORT: '仕分け中' };
+    var PROCESS = { RETRIEVE: '出庫中', TRANSPORT: '搬送中', PROCESS: '組立中', SORT: '仕分け中' };
     function stage(u) {
         if (!u) { return '受付済み'; }
         if (u.status === 'CANCELLED') { return '取消'; }

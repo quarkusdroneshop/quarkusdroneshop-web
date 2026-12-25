@@ -39,7 +39,7 @@ function displayPurchaseNumber(orderId) {
 function rowId(itemId) { return 'row-' + itemId; }
 
 /* 工場の注文の工程と段階 */
-var PROCESS_LABELS = { RETRIEVE: '出庫', TRANSPORT: '搬送', PROCESS: '加工', SORT: '仕分け' };
+var PROCESS_LABELS = { RETRIEVE: '出庫', TRANSPORT: '搬送', PROCESS: '組立', SORT: '仕分け' };
 function badge(cls, text) { return '<span class="ds-st ds-st-' + cls + '">' + text + '</span>'; }
 function displayProgress(state) {
     if (!state.stage) { return displayFriendlyStatus(state.status); }
