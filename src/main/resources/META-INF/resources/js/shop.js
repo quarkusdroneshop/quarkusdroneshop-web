@@ -341,7 +341,14 @@ function renderHistory(profiles) {
     var empty = document.getElementById('history_empty');
     list.innerHTML = '';
     $('#history_error').hide();
-    if (!profiles || profiles.length === 0) { empty.style.display = ''; return; }
+    if (!profiles || profiles.length === 0) {
+        // 注文の直後は、集計がまだ届いていないだけのことがある
+        empty.textContent = (lastOrderName || localStorage.getItem('order_name'))
+            ? 'ご注文が履歴に出るまで、少し時間がかかります。しばらくしてから、もう一度開いてください。'
+            : '履歴はまだありません。先にご注文ください。';
+        empty.style.display = '';
+        return;
+    }
     empty.style.display = 'none';
     profiles.forEach(function (p) {
         var li = document.createElement('li');
