@@ -48,6 +48,8 @@ quarkusdroneshop-web ──▶ orders-in ──▶ quarkusdroneshop-counter
 | rewards / rewards-ledger | `rewards` | `shop-bsite.rewards` | 受信 |
 | customer-360 / customer-360-history | `dataproduct-customer-360` | `shop-bsite.dataproduct-customer-360` | 受信 |
 
+rewards / rewards-ledger は、`DRONESHOP_REWARDS_ENABLED=true` (または `DRONESHOP_REWARDS_SUBSCRIBE=true`) のときだけ購読します。
+
 ## ローカル開発
 
 ```shell
